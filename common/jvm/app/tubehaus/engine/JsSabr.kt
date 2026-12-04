@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /**
  * [SabrHost] without a browser: the same SABR page code (common/sabr/sabr-page.js's source) in QuickJS, a small
  * JavaScript engine in the app, with jsdom as the document BotGuard looks at (common/sabr/lite; built into
- * common/sabr/sabr-lite.js). YouTube takes jsdom's tokens as it does on the TubeHaus server, and yt-dlp's solver
+ * common/sabr/sabr-lite.js). YouTube takes jsdom's tokens as it does on the NuvexTube server, and yt-dlp's solver
  * answers n in the same engine. The page's fetch comes here (OkHttp), and its pieces go to [Sabr.piece].
  *
  * One evaluation runs for the engine's whole life: a loop in the page that takes the app's calls off [cmds]

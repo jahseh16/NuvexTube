@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
         if (writable(path)) return@registerForActivityResult done(path)
         if (Build.VERSION.SDK_INT >= 30 && !android.os.Environment.isExternalStorageManager()) {
             // the downloads are written as plain files (and indexed in place, MuxIndex), which a folder outside
-            // TubeHaus's own needs all files access for; Android asks for it on its settings page
+            // NuvexTube's own needs all files access for; Android asks for it on its settings page
             pendingAccess = path to done
             val pkg = android.net.Uri.parse("package:$packageName")
             runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkg)) }
@@ -120,7 +120,7 @@ class MainActivity : ComponentActivity() {
                         ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
                 }.getOrNull() ?: ""
                 // a file that can't be read still comes back (empty), so the import says it found nothing instead of nothing at all (#110)
-                name to (runCatching { readText(uri) }.onFailure { android.util.Log.w("TubeHaus", "import: $name", it) }.getOrNull() ?: "")
+                name to (runCatching { readText(uri) }.onFailure { android.util.Log.w("NuvexTube", "import: $name", it) }.getOrNull() ?: "")
             }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done(files) }
         }
@@ -151,8 +151,14 @@ class MainActivity : ComponentActivity() {
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // the navigation bar clear, the app's own colour under it: no grey band behind the three buttons
-        enableEdgeToEdge(navigationBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
+        // edge to edge: both system bars clear, the ambient lights run behind the clock and the battery and
+        // behind the three buttons (no grey band); white icons, as the page is dark (a light theme turns
+        // them dark again: TubeApp's titleBar)
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+        if (Build.VERSION.SDK_INT >= 29) window.isStatusBarContrastEnforced = false
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
         tube.platform.activity = this
@@ -164,8 +170,10 @@ class MainActivity : ComponentActivity() {
             ) { _, _ -> }.collect { if (Build.VERSION.SDK_INT >= 26) runCatching { setPictureInPictureParams(pipParams()) } }
         }
         setContent {
-            // not the bottom: the pages run under the clear navigation bar and keep their own last rows above it
-            Box(Modifier.fillMaxSize().let { if (state.fullscreen || state.pip) it else it.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing.only(androidx.compose.foundation.layout.WindowInsetsSides.Top + androidx.compose.foundation.layout.WindowInsetsSides.Horizontal)) }) { App(state) }
+            // only the sides (a notch, a phone on its side): the app draws behind the status bar itself, and its top
+            // bar keeps its logo and buttons clear of the clock (App's Shell); the pages run under the clear navigation
+            // bar and keep their own last rows above it
+            Box(Modifier.fillMaxSize().let { if (state.fullscreen || state.pip) it else it.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing.only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal)) }) { App(state) }
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -339,7 +347,7 @@ class MainActivity : ComponentActivity() {
         (!state.playback.music || state.playback.withVideo) && pipOnLeave()
 
     /** a TV goes small on leaving only with Background play on: off, a TV's own menus (Philips' picture settings,
-     *  which count as leaving) put the video in a corner and its settings couldn't be changed for TubeHaus (#207) */
+     *  which count as leaving) put the video in a corner and its settings couldn't be changed for NuvexTube (#207) */
     private fun pipOnLeave() = !state.platform.tv || state.store.settings.value.backgroundPlay
 
     @androidx.annotation.RequiresApi(26)

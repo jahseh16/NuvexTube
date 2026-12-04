@@ -3,8 +3,8 @@ package app.tubehaus.data
 import app.tubehaus.engine.Video
 import kotlinx.serialization.Serializable
 
-// The whole library lives in one JSON file on this device. Its shape matches the TubeHaus
-// server's ytlib.json, so a "tubehaus-backup" file moves between the app and any TubeHaus
+// The whole library lives in one JSON file on this device. Its shape matches the NuvexTube
+// server's ytlib.json, so a "tubehaus-backup" file moves between the app and any NuvexTube
 // server (or its public instances) unchanged.
 
 @Serializable
@@ -127,8 +127,6 @@ data class Settings(
     val volume: Float = 1f,
     /** the first-start screen that offers to bring subscriptions over has been seen */
     val welcomed: Boolean = false,
-    /** the invitation to the Discord server was shown (once) */
-    val discordAsked: Boolean = false,
     // focus: take away the parts of YouTube that pull you in, one switch each
     val hideThumbs: Boolean = false,
     /** a Short opened on a channel goes on with that channel's Shorts (off: the usual mix) */
@@ -143,7 +141,7 @@ data class Settings(
     val learnOff: Boolean = false,
     /** leaving the video page: 0 the mini player, 1 pause, 2 stop */
     val leaveVideo: Int = 0,
-    /** Windows: the window's close button always leaves TubeHaus in the tray, not only while something plays */
+    /** Windows: the window's close button always leaves NuvexTube in the tray, not only while something plays */
     val closeToTray: Boolean = false,
     /** Home opens with the video you left in the middle, if the last one was (ui/Components.kt ResumeCard) */
     val continueHome: Boolean = true,
@@ -164,10 +162,6 @@ data class Settings(
     val btnBoost: Boolean = false,
     /** the picture's look, the Picture button's sliders (kept until set back) */
     val picture: PictureFx = PictureFx(),
-    /** videos watched for a while, counted up to the one-time GitHub star note */
-    val watchedCount: Int = 0,
-    /** the GitHub star note was shown (once, ever) */
-    val starAsked: Boolean = false,
     /** the playback method picked in the player: "" the usual order, else a client (YouTube.methods) */
     val playMethod: String = "",
     /** the desktop window as it was left: size in dp, maximised */
@@ -196,7 +190,7 @@ data class Settings(
     val recentSearches: List<String> = emptyList(),
     val hideShorts: Boolean = false,
     val hideRelated: Boolean = false,
-    /** a TubeHaus server the library syncs with ("" = none, see ServerSync), and its login if it has one */
+    /** a NuvexTube server the library syncs with ("" = none, see ServerSync), and its login if it has one */
     val server: String = "",
     val serverUser: String = "",
     val serverPass: String = "",
@@ -275,7 +269,7 @@ data class Settings(
     /** the bedtime reminder: from this hour (-1 off) to [bedEnd], local time */
     val bedStart: Int = -1,
     val bedEnd: Int = 6,
-    /** Settings → Display → Design: 0 classic, 3 TubeHaus 1.5, 4 YouTube (Classic's layout, YouTube's red); 1 and 2 were the big cards and glass looks, shown as 3 (ui/Theme.kt, Components.kt) */
+    /** Settings → Display → Design: 0 classic, 3 NuvexTube 1.5, 4 YouTube (Classic's layout, YouTube's red); 1 and 2 were the big cards and glass looks, shown as 3 (ui/Theme.kt, Components.kt) */
     val look: Int = 3,
     /** kids mode (ui/Kids.kt): only [kidsChannels], [kidsMinutes] a day (0 no limit), [kidsPin] to leave it;
      *  [kidsSaved] the Music tab, Shorts and comments switches as they were before it */
@@ -293,7 +287,7 @@ data class Settings(
     val nearAllowed: List<String> = emptyList(),
     /** channels whose new videos are saved by themselves (ui/AutoSave.kt): channel id → from when (epoch s) */
     val autoSave: Map<String, Long> = emptyMap(),
-    /** extra CA / server certificates (PEM) trusted when connecting to a TubeHaus server over HTTPS,
+    /** extra CA / server certificates (PEM) trusted when connecting to a NuvexTube server over HTTPS,
      *  for self-hosted instances with their own certificate authority (internal / local SSL) */
     val serverCerts: List<String> = emptyList(),
     /** the sound (ui/Sound.kt): loudness matching; the equalizer and effects, for music and (with [soundVideo]) videos */
@@ -304,6 +298,10 @@ data class Settings(
     val soundWidth: Int = 100,
     val soundBalance: Int = 0,
     val nightSound: Boolean = false,
+    /** Settings → Appearance & Glass (ui/Glass.kt): translucent glass surfaces over the ambient lights; off, solid dark cards */
+    val glass: Boolean = true,
+    /** the accent colour (ARGB) of the app and of its ambient lights; Nuvex purple until another is picked */
+    val accentColor: Long = 0xFF8B5CF6,
 )
 
 /** One day of watching, kept on this device only: seconds of video and music, per channel and artist. */

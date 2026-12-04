@@ -116,7 +116,7 @@ data class People(
 private fun now() = Sys.nowMs() / 1000
 private val WATCH_QUEUE_PATHS = setOf("/yt/pos", "/yt/watched", "/yt/hist/del")
 
-/** A change the TubeHaus server (ServerSync) hasn't taken yet: its endpoint and body; a newer one with the same [key] replaces it. */
+/** A change the NuvexTube server (ServerSync) hasn't taken yet: its endpoint and body; a newer one with the same [key] replaces it. */
 @Serializable
 data class SyncOp(val path: String, val body: JsonObject, val key: String = "")
 

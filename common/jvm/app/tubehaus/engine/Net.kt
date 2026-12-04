@@ -18,7 +18,7 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
-/** The one HTTP client of the app: to YouTube from this device, or to the connected TubeHaus server. */
+/** The one HTTP client of the app: to YouTube from this device, or to the connected NuvexTube server. */
 object Net {
     /** the system's default trust manager, used for the public internet (YouTube, ...) */
     private val defaultTrustManager: X509TrustManager = run {
@@ -27,7 +27,7 @@ object Net {
         tmf.trustManagers.filterIsInstance<X509TrustManager>().first()
     }
 
-    /** extra certificates (PEM) the user added for a self-hosted TubeHaus server with its own CA, and that server's host:
+    /** extra certificates (PEM) the user added for a self-hosted NuvexTube server with its own CA, and that server's host:
      *  they vouch for that host only, never for YouTube or any other site */
     private class Custom(val tm: X509TrustManager, val host: String)
     @Volatile private var custom: Custom? = null
@@ -113,7 +113,7 @@ object Net {
         .readTimeout(30, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .sslSocketFactory(sslSocketFactory, trustManager)
-        // the connected TubeHaus server's login, on requests to the server only (its streams, captions)
+        // the connected NuvexTube server's login, on requests to the server only (its streams, captions)
         .addInterceptor { chain ->
             val req = chain.request()
             if (req.header("Authorization") != null) return@addInterceptor chain.proceed(req)

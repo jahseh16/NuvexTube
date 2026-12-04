@@ -1,5 +1,6 @@
 package app.tubehaus.android
 
+import com.nuvex.tube.R
 import android.app.ActivityManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -27,7 +28,7 @@ import java.io.File
 /**
  * New video notifications on Android (Settings → New video notifications, on by default): about every
  * 15 minutes Android's own job scheduler wakes this, the subscriptions' feeds are read, and an upload not seen
- * before shows as a notification, while TubeHaus isn't on the screen (there the bell already counts it).
+ * before shows as a notification, while NuvexTube isn't on the screen (there the bell already counts it).
  * The same rules as the computer's (desktop/TrayMenu.kt): what was there the first time isn't news; Shorts,
  * channels muted in the bell and uploads older than two days are left out. One upload says its channel and
  * title, and opens it; several say how many, and open the app.
@@ -75,7 +76,7 @@ object UploadAlerts {
         return true
     }
 
-    /** TubeHaus is the app in front */
+    /** NuvexTube is the app in front */
     private fun onScreen(): Boolean {
         val info = ActivityManager.RunningAppProcessInfo()
         ActivityManager.getMyMemoryState(info)
@@ -95,7 +96,7 @@ object UploadAlerts {
         val tap = PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(if (one != null) one.author.ifEmpty { "TubeHaus" } else tr("{n} new videos").replace("{n}", "${fresh.size}"))
+            .setContentTitle(if (one != null) one.author.ifEmpty { "NuvexTube" } else tr("{n} new videos").replace("{n}", "${fresh.size}"))
             .setContentText(one?.title ?: fresh.take(3).joinToString(" · ") { it.author })
             .setStyle(if (one == null) NotificationCompat.BigTextStyle().bigText(fresh.take(5).joinToString("\n") { it.author + ": " + it.title }) else null)
             .setContentIntent(tap)

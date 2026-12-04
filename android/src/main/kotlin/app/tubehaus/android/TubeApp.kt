@@ -31,6 +31,8 @@ import android.view.WindowManager
 import app.tubehaus.data.Store
 import app.tubehaus.ui.AppState
 import app.tubehaus.ui.Platform
+import app.tubehaus.ui.NuvexLook
+import androidx.compose.ui.graphics.luminance
 import app.tubehaus.ui.VideoPlayer
 import app.tubehaus.ui.Caster
 import app.tubehaus.cast.GoogleCast
@@ -50,19 +52,76 @@ class TubeApp : Application() {
     override fun onCreate() {
         super.onCreate()
         platform = AndroidPlatform(this)
-        // new video notifications, also while TubeHaus is closed (not on a TV)
+        // new video notifications, also while NuvexTube is closed (not on a TV)
         if (!platform.tv) runCatching { UploadAlerts.schedule(this) }
     }
 }
 
 val Context.tube: TubeApp get() = applicationContext as TubeApp
 
-/** the release key's certificate (TubeHaus-release-*.apk); TubeHaus-*.apk is signed with a debug key */
+/** the release key's certificate (NuvexTube-release-*.apk); NuvexTube-*.apk is signed with a debug key */
 private const val RELEASE_KEY_SHA256 = "2d827d6ab148e56e3b45d6b84ec6e7cf8e36a4c6bb90babbb994f2fb7dfea595"
 
 class AndroidPlatform(private val app: Application) : Platform {
     override val name = "android"
     override val notifiesUploads: Boolean get() = !tv
+    /**
+     * The glass look's dialogs, bottom sheets and menus (ui/Glass.kt): Android 12+ blurs what is behind their
+     * window for real, when the device allows it (not in battery saver, for one); with the glass off, no blur.
+     */
+    override val dialogBackdrop: (@androidx.compose.runtime.Composable () -> Unit)? =
+        if (Build.VERSION.SDK_INT < 31) null else ({
+            val view = androidx.compose.ui.platform.LocalView.current
+            val glass = NuvexLook.glass
+            androidx.compose.runtime.DisposableEffect(view, glass) {
+                blurBehind(view, glass)
+                onDispose { }
+            }
+        })
+
+    override val windowBlur: Boolean
+        get() = Build.VERSION.SDK_INT >= 31 && !tv &&
+            runCatching { app.getSystemService(WindowManager::class.java).isCrossWindowBlurEnabled }.getOrDefault(false)
+
+    /** [view]: inside a dialog's or a sheet's own window (found up its parents), or a menu's popup (a bare panel window) */
+    private fun blurBehind(view: android.view.View, glass: Boolean) {
+        if (Build.VERSION.SDK_INT < 31) return
+        var w = (view as? androidx.compose.ui.window.DialogWindowProvider)?.window
+        var p: android.view.ViewParent? = view.parent
+        while (w == null && p != null) { w = (p as? androidx.compose.ui.window.DialogWindowProvider)?.window; p = p.parent }
+        if (w != null) {
+            val dims = w.attributes.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND != 0
+            if (glass) {
+                w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                w.attributes = w.attributes.also { it.blurBehindRadius = 56 }
+                if (dims) w.setDimAmount(0.32f)
+            } else {
+                w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                if (dims) w.setDimAmount(0.6f)
+            }
+            return
+        }
+        // a menu: the popup keeps this same params object and hands it back to the window manager when it moves
+        val root = view.rootView
+        val lp = root.layoutParams as? WindowManager.LayoutParams ?: return
+        if (lp.type != WindowManager.LayoutParams.TYPE_APPLICATION_PANEL && lp.type != WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL) return
+        val was = lp.flags
+        if (glass) { lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND; lp.blurBehindRadius = 28 }
+        else lp.flags = lp.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+        if (lp.flags != was || glass) runCatching { view.context.getSystemService(WindowManager::class.java).updateViewLayout(root, lp) }
+    }
+
+    /** the status bar's and the navigation bar's icons: white on the dark themes, dark on the light one */
+    override fun titleBar(background: androidx.compose.ui.graphics.Color) {
+        val a = activity ?: return
+        val light = background.luminance() > 0.5f
+        a.runOnUiThread {
+            androidx.core.view.WindowInsetsControllerCompat(a.window, a.window.decorView).apply {
+                isAppearanceLightStatusBars = light
+                isAppearanceLightNavigationBars = light
+            }
+        }
+    }
     override fun readableImage(b: coil3.request.ImageRequest.Builder) = b.allowHardware(false)
 
     // the TV client's locked links (videos made for kids...): opened by yt-dlp's solver in a hidden WebView
@@ -195,13 +254,13 @@ class AndroidPlatform(private val app: Application) : Platform {
             app.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
     override fun startPip() { activity?.startPip() }
 
-    /** the Screenshot button: into Pictures/TubeHaus with MediaStore (no permission needed on Android 10+), and the clipboard */
+    /** the Screenshot button: into Pictures/NuvexTube with MediaStore (no permission needed on Android 10+), and the clipboard */
     override fun saveScreenshot(png: String, name: String): String? = runCatching {
         if (Build.VERSION.SDK_INT < 29) return null
         val values = android.content.ContentValues().apply {
             put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "$name.png")
             put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
-            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/TubeHaus")
+            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/NuvexTube")
         }
         val r = app.contentResolver
         val uri = r.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
@@ -270,7 +329,7 @@ class AndroidPlatform(private val app: Application) : Platform {
         Thread {
             val ok = runCatching {
                 val dir = File(app.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-                val apk = File(dir, "TubeHaus.apk")
+                val apk = File(dir, "NuvexTube.apk")
                 Net.client.newCall(Request.Builder().url(url).build()).execute().use { r ->
                     require(r.isSuccessful) { "HTTP ${r.code}" }
                     val body = r.body ?: error("empty")

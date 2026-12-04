@@ -19,58 +19,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// The look of the TubeHaus web app 1.0 (web/y/app.css, "Flow look"): one calm background, soft grey
+// The look of the NuvexTube web app 1.0 (web/y/app.css, "Flow look"): one calm background, soft grey
 // boxes instead of lines, big round corners, pill buttons and tabs, a soft teal for "you are here",
 // bolder titles, and the Pretendard font.
 val Red = Color(0xFFFF0033)
 val Blue = Color(0xFF065FD4)
-/** the TubeHaus teal (the house in the logo); on a TV it marks what the remote has selected */
-val Teal = Color(0xFF2DD4BF)
+/**
+ * The accent the user picked (Settings → Appearance & Glass; Nuvex purple by default). The name is the
+ * old teal's: every place that was teal follows the chosen colour. On a TV it marks what the remote has selected.
+ */
+val Teal: Color get() = NuvexLook.accent
 
-/** the teal of "you are here" and of switches that are on: deeper on a light page, as on the web (--acc) */
+/** the accent of "you are here" and of switches that are on; on a light page the white one turns slate, to stay visible */
 val accent: Color
-    @Composable @ReadOnlyComposable get() = when {
-        LocalLook.current == 3 -> if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF3EA6FF) else Color(0xFF065FD4)
-        LocalLook.current == 4 -> YouTubeRed
-        MaterialTheme.colorScheme.background.luminance() < 0.5f -> Teal
-        else -> Color(0xFF0D9488)
-    }
+    @Composable @ReadOnlyComposable get() =
+        if (MaterialTheme.colorScheme.background.luminance() >= 0.5f && NuvexLook.accent.luminance() > 0.8f) Color(0xFF334155)
+        else NuvexLook.accent
 
-/** the soft teal behind the open tab and the chosen section (--acc-soft) */
+/** the soft accent behind the open tab and the chosen section (--acc-soft) */
 val accentSoft: Color
-    @Composable @ReadOnlyComposable get() = when {
-        LocalLook.current == 3 -> if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.07f)
-        LocalLook.current == 4 -> YouTubeRed.copy(alpha = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) 0.2f else 0.12f)
-        MaterialTheme.colorScheme.background.luminance() < 0.5f -> Teal.copy(alpha = 0.18f)
-        else -> Color(0xFF14B8A6).copy(alpha = 0.16f)
-    }
+    @Composable @ReadOnlyComposable get() =
+        accent.copy(alpha = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) 0.22f else 0.14f)
 
-/** Settings → Design: 0 classic, 3 TubeHaus 1.5, 4 YouTube (1 and 2 were the big cards and glass looks, now shown as 3) */
+/** Settings → Design: 0 classic, 3 NuvexTube 1.5, 4 YouTube (1 and 2 were the big cards and glass looks, now shown as 3) */
 val LocalLook = androidx.compose.runtime.compositionLocalOf { 0 }
-
-// TubeHaus 1.5: YouTube's own greys, a near-black night (dark) or plain white (light), with YouTube's
-// blue for "you are here" (it was a blue-tinted night with periwinkle, which looked unlike YouTube)
-private val auroraDark by lazy { dark.copy(
-    background = Color(0xFF0F0F0F), surface = Color(0xFF0F0F0F), surfaceContainerLowest = Color(0xFF0F0F0F),
-    surfaceContainerLow = Color(0xFF161616), surfaceContainer = Color(0xFF1E1E1E), surfaceContainerHigh = Color(0xFF272727),
-    surfaceContainerHighest = Color(0xFF3A3A3A), surfaceVariant = Color(0xFF272727), onSurfaceVariant = Color(0xFFAAAAAA),
-    outline = Color(0xFF303030), outlineVariant = Color(0xFF303030), secondaryContainer = Color(0x333EA6FF),
-    secondary = Color(0xFF3EA6FF),
-) }
-private val auroraLight by lazy { light.copy(
-    background = Color.White, surface = Color.White, surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFF9F9F9), surfaceContainer = Color(0xFFF2F2F2), surfaceContainerHigh = Color.White,
-    surfaceContainerHighest = Color(0xFFE5E5E5), surfaceVariant = Color(0xFFF2F2F2), onSurfaceVariant = Color(0xFF606060),
-    outline = Color(0xFFE5E5E5), outlineVariant = Color(0xFFE5E5E5), secondaryContainer = Color(0x29065FD4),
-    secondary = Color(0xFF065FD4),
-) }
-
-/** the YouTube look's red: the colour of YouTube's logo, its progress bar and Subscribe */
-private val YouTubeRed = Color(0xFFFF0033)
-
-// the YouTube look: YouTube's own greys (as TubeHaus 1.5), with its red where that one has blue
-private val youtubeDark by lazy { auroraDark.copy(secondary = YouTubeRed, secondaryContainer = YouTubeRed.copy(alpha = 0.2f)) }
-private val youtubeLight by lazy { auroraLight.copy(secondary = YouTubeRed, secondaryContainer = YouTubeRed.copy(alpha = 0.12f)) }
 
 // surfaceVariant: chips, pills, picture placeholders (--chip); surfaceContainer: the boxes that hold
 // rows, settings and descriptions (--box); surfaceContainerHigh: what sits on a box, such as the circle
@@ -99,11 +71,35 @@ private val dark = darkColorScheme(
     outline = Color(0xFF2A2C30), outlineVariant = Color(0xFF2A2C30), error = Color(0xFFFF4E45),
 )
 
-/** dark with pure black behind everything: the pixels of an AMOLED screen switch off */
-private val black by lazy {
-    dark.copy(
-        background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF0B0B0C),
-        surfaceVariant = Color(0xFF1C1D20), surfaceContainer = Color(0xFF141517), surfaceContainerHigh = Color(0xFF232428),
+/**
+ * NuvexTube's dark theme: the deep black page the ambient lights are drawn on ([black]: pure black, for
+ * AMOLED screens: their pixels switch off), glass boxes (or solid ones with the glass switched off) and the chosen accent.
+ * surfaceContainer is the cards and rows; surfaceContainerHigh what floats (dialogs, menus' boxes).
+ */
+private fun nuvexDark(accent: Color, glass: Boolean, black: Boolean): ColorScheme {
+    val base = if (black) Color.Black else NuvexBase
+    return dark.copy(
+        background = base, surface = base, surfaceContainerLowest = base,
+        surfaceContainerLow = if (glass) Color(0x8C10121A) else Color(0xFF0E1017),
+        surfaceContainer = if (glass) GlassTint else GlassSolid,
+        surfaceContainerHigh = if (glass) Color(0xE61A1C27) else Color(0xFF1B1E2A),
+        surfaceContainerHighest = Color(0xFF262A38),
+        surfaceVariant = if (glass) Color(0x99202331) else Color(0xFF1C1F2B),
+        onSurfaceVariant = Color(0xFFA9ADBA),
+        outline = Color(0x26FFFFFF), outlineVariant = Color(0x1FFFFFFF),
+        secondary = accent, onSecondary = onAccent(accent),
+        secondaryContainer = accent.copy(alpha = 0.22f), onSecondaryContainer = Color(0xFFF1F1F1),
+    )
+}
+
+/** the light theme with the chosen accent (the white one as slate, which shows on white) */
+private fun nuvexLight(accent: Color, glass: Boolean): ColorScheme {
+    val a = if (accent.luminance() > 0.8f) Color(0xFF334155) else accent
+    return light.copy(
+        surfaceContainer = if (glass) Color(0xB8FFFFFF) else Color(0xFFF2F3F5),
+        surfaceContainerLow = if (glass) Color(0x99FFFFFF) else Color(0xFFF7F8F9),
+        surfaceVariant = if (glass) Color(0xA6EEF0F2) else Color(0xFFEEF0F2),
+        secondary = a, onSecondary = onAccent(a), secondaryContainer = a.copy(alpha = 0.16f),
     )
 }
 
@@ -128,13 +124,13 @@ private fun type(f: FontFamily?): Typography {
     )
 }
 
-/** rounder everything: menus 16, cards 18, sheets and dialogs 24 */
+/** rounder everything: menus 14, cards 16, sheets and dialogs 22 (the glass look's corners) */
 private val shapes = Shapes(
     extraSmall = RoundedCornerShape(12.dp),
     small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(24.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(22.dp),
 )
 
 /**
@@ -157,15 +153,17 @@ fun TubeTheme(mode: Int, wallpaper: ((Boolean) -> ColorScheme?)? = null, font: F
     // 0 follow the system, 1 light, 2 dark, 3 black (pure black for AMOLED screens),
     // 4 the wallpaper's colours (Material You, Android 12+), light or dark with the system
     val darkOn = when (mode) { 1 -> false; 2, 3 -> true; else -> isSystemInDarkTheme() }
+    // NuvexTube: the dark themes are the deep black one under the ambient lights, with the accent and the
+    // glass picked in Settings (the wallpaper's colours stay Material You's)
+    val accentNow = NuvexLook.accent
+    val glassNow = NuvexLook.glass
     val scheme = when {
-        mode == 3 -> black
+        mode == 3 -> nuvexDark(accentNow, glassNow, black = true)
         // following the system, its dark side can be the black one (#78)
-        mode == 0 && darkOn && night == 3 -> black
+        mode == 0 && darkOn && night == 3 -> nuvexDark(accentNow, glassNow, black = true)
         mode == 4 -> wallpaper?.invoke(darkOn) ?: if (darkOn) dark else light
-        look == 3 -> if (darkOn) auroraDark else auroraLight
-        look == 4 -> if (darkOn) youtubeDark else youtubeLight
-        darkOn -> dark
-        else -> light
+        darkOn -> nuvexDark(accentNow, glassNow, black = false)
+        else -> nuvexLight(accentNow, glassNow)
     }
     val typography = androidx.compose.runtime.remember(font) { type(font) }
     androidx.compose.runtime.CompositionLocalProvider(LocalLook provides look) {

@@ -79,8 +79,8 @@ private val linuxCache = System.getenv("XDG_CACHE_HOME")?.takeIf { it.startsWith
 class DesktopPlatform : Platform {
     override val name = "desktop"
     // Windows: %APPDATA%; macOS: ~/Library/Application Support (and Caches); Linux: XDG config and cache folders
-    override val dataDir: Path = File(System.getenv("APPDATA") ?: if (isMac) "$home/Library/Application Support" else linuxConfig, "TubeHaus").toOkioPath()
-    override val cacheDir: Path = File(System.getenv("LOCALAPPDATA") ?: if (isMac) "$home/Library/Caches" else linuxCache, "TubeHaus").toOkioPath()
+    override val dataDir: Path = File(System.getenv("APPDATA") ?: if (isMac) "$home/Library/Application Support" else linuxConfig, "NuvexTube").toOkioPath()
+    override val cacheDir: Path = File(System.getenv("LOCALAPPDATA") ?: if (isMac) "$home/Library/Caches" else linuxCache, "NuvexTube").toOkioPath()
     override val touch = false
     /** Pretendard, one variable font file for every weight (resources: common/fonts) */
     override val font: androidx.compose.ui.text.font.FontFamily? by lazy {
@@ -170,9 +170,9 @@ class DesktopPlatform : Platform {
         keepOnTop = on
         if (!pipOn) frame?.isAlwaysOnTop = on
     }
-    /** Pictures › TubeHaus, and the clipboard */
+    /** Pictures › NuvexTube, and the clipboard */
     override fun saveScreenshot(png: String, name: String): String? = runCatching {
-        val dir = File(home, "Pictures${File.separator}TubeHaus").apply { mkdirs() }
+        val dir = File(home, "Pictures${File.separator}NuvexTube").apply { mkdirs() }
         val out = File(dir, "$name.png")
         File(png).copyTo(out, overwrite = true)
         File(png).delete()
@@ -192,7 +192,7 @@ class DesktopPlatform : Platform {
     }
     private var beforePip: Triple<WindowPlacement, DpSize, WindowPosition>? = null
     private var pipOn by androidx.compose.runtime.mutableStateOf(false)
-    /** where the small window was moved and how big it was made (#194): the next one opens there, while TubeHaus runs */
+    /** where the small window was moved and how big it was made (#194): the next one opens there, while NuvexTube runs */
     private var lastPip: Pair<DpSize, WindowPosition>? = null
     override val inPip: Boolean get() = pipOn
 
@@ -282,10 +282,10 @@ class DesktopPlatform : Platform {
 private var shown = false
 
 fun crashed(where: String, e: Throwable) {
-    val dir = File(System.getenv("APPDATA") ?: if (isMac) "$home/Library/Application Support" else linuxConfig, "TubeHaus")
+    val dir = File(System.getenv("APPDATA") ?: if (isMac) "$home/Library/Application Support" else linuxConfig, "NuvexTube")
     val log = File(dir, "crash.log")
     val text = buildString {
-        append("TubeHaus ").append(System.getProperty("jpackage.app-version") ?: "dev").append(" — ").append(java.time.LocalDateTime.now()).append('\n')
+        append("NuvexTube ").append(System.getProperty("jpackage.app-version") ?: "dev").append(" — ").append(java.time.LocalDateTime.now()).append('\n')
         append(System.getProperty("os.name")).append(' ').append(System.getProperty("os.version")).append(' ').append(System.getProperty("os.arch"))
         append(", Java ").append(System.getProperty("java.version")).append(", ").append(where).append("\n\n")
         append(e.stackTraceToString()).append("\n")
@@ -298,8 +298,8 @@ fun crashed(where: String, e: Throwable) {
     runCatching {
         javax.swing.JOptionPane.showMessageDialog(
             null,
-            "TubeHaus stopped because of an error:\n${e.javaClass.simpleName}: ${e.message ?: ""}\n\nThe details are in\n${log.absolutePath}\nPlease attach that file to a report at github.com/biolend83/tubehaus/issues",
-            "TubeHaus",
+            "NuvexTube stopped because of an error:\n${e.javaClass.simpleName}: ${e.message ?: ""}\n\nThe details are in\n${log.absolutePath}\nPlease send that file to the developer: www.codebuds.site",
+            "NuvexTube",
             javax.swing.JOptionPane.ERROR_MESSAGE,
         )
     }
@@ -331,7 +331,7 @@ private fun startApp() {
     // macOS: the title bar's light or dark look is fixed when the window system starts, so it is
     // chosen here from the saved theme (dark and black: dark; light: light; otherwise the system's)
     if (isMac) {
-        val dir = File("$home/Library/Application Support", "TubeHaus")
+        val dir = File("$home/Library/Application Support", "NuvexTube")
         val theme = runCatching { Regex(""""dark"\s*:\s*(\d)""").find(File(dir, "settings.json").readText())?.groupValues?.get(1) }.getOrNull()
         System.setProperty("apple.awt.application.appearance", when (theme) { "2", "3" -> "NSAppearanceNameDarkAqua"; "1" -> "NSAppearanceNameAqua"; else -> "system" })
     }
@@ -341,7 +341,7 @@ private fun startApp() {
     val bundled = System.getProperty("compose.application.resources.dir") ?: File("resources/windows").absolutePath
     System.setProperty("jna.library.path", if (isMac) "$bundled:/opt/homebrew/lib:/usr/local/lib:/opt/local/lib" else bundled)
     val platform = DesktopPlatform()
-    // TubeHaus already open (in the tray too): its window comes forward, and this start ends here
+    // NuvexTube already open (in the tray too): its window comes forward, and this start ends here
     if (!SingleInstance.claim(File(platform.dataDir.toString()))) kotlin.system.exitProcess(0)
     LinkHandler.register()
     // what nothing else plays: SABR in a small JavaScript engine of the app's own (QuickJS, no browser), its formats
@@ -382,7 +382,7 @@ private fun startApp() {
             placement = if (s0.winMax) WindowPlacement.Maximized else WindowPlacement.Floating,
         )
         platform.window = ws
-        // closing the window while something plays keeps TubeHaus in the tray, still playing (Windows)
+        // closing the window while something plays keeps NuvexTube in the tray, still playing (Windows)
         var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(!startInTray) }
         val quit = {
             val max = ws.placement == WindowPlacement.Maximized
@@ -397,9 +397,9 @@ private fun startApp() {
         // Settings → System → Always on top
         val onTop = state.store.settings.state.collectAsState().value.onTop
         androidx.compose.runtime.LaunchedEffect(onTop) { platform.setOnTop(onTop) }
-        // TubeHaus opened again: this window shows, out of the tray or the taskbar, in front of the others
+        // NuvexTube opened again: this window shows, out of the tray or the taskbar, in front of the others
         val wake = SingleInstance.wakes.collectAsState().value
-        // a YouTube link TubeHaus was opened with (tubehaus://, the command line): it opens here (#187)
+        // a YouTube link NuvexTube was opened with (tubehaus://, the command line): it opens here (#187)
         val link = LinkHandler.link.collectAsState().value
         androidx.compose.runtime.LaunchedEffect(link) { if (link != null) { LinkHandler.link.value = null; state.openLink(link) } }
         androidx.compose.runtime.LaunchedEffect(wake) {
@@ -425,15 +425,15 @@ private fun startApp() {
             kotlinx.coroutines.delay(5_000)
             Background.trim()
         }
-        AppWindow(state, platform, ws, "TubeHaus", visible = shown) {
+        AppWindow(state, platform, ws, "NuvexTube", visible = shown) {
             // to the tray while something plays, or always when Settings says so
             if (isWindows && (state.store.settings.value.closeToTray || state.player.state.value.playing)) shown = false else quit()
         }
-        if (isWindows) AppTray(state, platform, title = "TubeHaus", onOpen = { shown = true }, onQuit = quit)
+        if (isWindows) AppTray(state, platform, title = "NuvexTube", onOpen = { shown = true }, onQuit = quit)
         for (x in extras) androidx.compose.runtime.key(x) {
             val xs = rememberWindowState(size = DpSize(1100.dp, 720.dp))
             x.platform.window = xs
-            AppWindow(x.state, x.platform, xs, x.video.title.ifEmpty { "TubeHaus" }) {
+            AppWindow(x.state, x.platform, xs, x.video.title.ifEmpty { "NuvexTube" }) {
                 x.state.playback.close()
                 x.platform.mpv.shutdown()
                 extras.remove(x)

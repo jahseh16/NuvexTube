@@ -8,7 +8,7 @@ import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
- * Videos through the connected TubeHaus server. With a server set in Settings the player's
+ * Videos through the connected NuvexTube server. With a server set in Settings the player's
  * streams come from it, not from YouTube on this device: the server asks YouTube from its own
  * address (WARP on the GitHub version) and passes the video through its Invidious, so a device
  * whose network YouTube wants a sign-in on (a VPN, a data-centre address) still plays.
@@ -23,7 +23,7 @@ object ServerVideo {
     private val base get() = connection.base
 
     val on get() = base.isNotEmpty()
-    /** Settings → TubeHaus server → Play videos through the server; off, videos come from YouTube on this device (#206) */
+    /** Settings → NuvexTube server → Play videos through the server; off, videos come from YouTube on this device (#206) */
     @Volatile var playVia = true
     /** the player's videos come from the server */
     val plays get() = on && playVia

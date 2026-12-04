@@ -1,4 +1,4 @@
-- TubeHaus 1.5 design: a greeting, your interests and shelves picked for you on Home
+- NuvexTube 1.5 design: a greeting, your interests and shelves picked for you on Home
 - A new Music home: quick picks, listen again, mixes for the time of day
 - Video at a glance: a summary, key moments and chapters made on the device from the captions
 - Nearby devices: carry on watching on another device on your Wi-Fi, send videos, use the phone as a remote

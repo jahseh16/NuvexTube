@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import app.tubehaus.engine.Dislikes
 import app.tubehaus.engine.Details
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.height
@@ -254,7 +253,7 @@ fun WatchScreen(app: AppState) {
                         exit = androidx.compose.animation.slideOutVertically(tween(Motion.SHORT + 50, easing = Motion.emphasizedOut)) { it } +
                             androidx.compose.animation.fadeOut(tween(Motion.SHORT + 50)),
                     ) {
-                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        Box(Modifier.fillMaxSize().ambientBackground()) {
                             if (token != null) CommentsPanel(app, token) { commentsOpen = false }
                         }
                     }
@@ -265,7 +264,7 @@ fun WatchScreen(app: AppState) {
                         exit = androidx.compose.animation.slideOutVertically(tween(Motion.SHORT + 50, easing = Motion.emphasizedOut)) { it } +
                             androidx.compose.animation.fadeOut(tween(Motion.SHORT + 50)),
                     ) {
-                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        Box(Modifier.fillMaxSize().ambientBackground()) {
                             TranscriptPanel(app) { transcriptOpen = false }
                         }
                     }
@@ -961,10 +960,9 @@ fun WatchSheet(app: AppState, expanded: Boolean, barPx: Int) {
     val list = remember(v.id) { androidx.compose.foundation.lazy.LazyListState() }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val d = androidx.compose.ui.platform.LocalDensity.current
-    // the app's root already keeps clear of the status bar (safe drawing padding) except in full screen:
-    // counting it again here left a band as tall as the status bar above the video (#84)
+    // the app draws behind the status bar (edge to edge, MainActivity): the open video starts under the clock
     val statusTop = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(d)
-    val top = if (app.fullscreen) statusTop else 0
+    val top = statusTop
     val nav = androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(d)
     val full by remember { androidx.compose.runtime.derivedStateOf { f.value < 0.02f } }
     val mini by remember { androidx.compose.runtime.derivedStateOf { f.value > 0.98f } }
@@ -1064,7 +1062,8 @@ fun WatchSheet(app: AppState, expanded: Boolean, barPx: Int) {
                     shadowElevation = 6.dp.toPx() * alpha
                     shape = RoundedCornerShape(MINI_R); clip = true
                 }
-                .background(c.surfaceContainerHigh)
+                // floating glass: the page blurred behind it (Haze), or solid with the glass off
+                .glassBar(RoundedCornerShape(MINI_R), c.surfaceContainerHigh)
                 .drag().clickable(enabled = mini) { app.go(Screen.Watch(v.id)) },
         ) {
             val st by app.player.state.collectAsState()
@@ -1149,7 +1148,7 @@ private fun PhoneBody(app: AppState, v: Video, list: androidx.compose.foundation
             exit = androidx.compose.animation.slideOutVertically(tween(Motion.SHORT + 50, easing = Motion.emphasizedOut)) { it } +
                 androidx.compose.animation.fadeOut(tween(Motion.SHORT + 50)),
         ) {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding()) {
+            Box(Modifier.fillMaxSize().ambientBackground().navigationBarsPadding()) {
                 TranscriptPanel(app) { transcriptOpen = false }
             }
         }
@@ -1191,7 +1190,7 @@ private fun PullDown(onClose: () -> Unit, content: @Composable (grip: Modifier) 
         )
     }
     Box(Modifier.fillMaxSize().onSizeChanged { tall = it.height.toFloat().coerceAtLeast(1f) }
-        .graphicsLayer { translationY = down.value }.background(MaterialTheme.colorScheme.background).navigationBarsPadding()) {
+        .graphicsLayer { translationY = down.value }.ambientBackground().navigationBarsPadding()) {
         content(grip)
     }
 }

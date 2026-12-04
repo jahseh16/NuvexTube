@@ -3,7 +3,7 @@ package app.tubehaus.engine
 /**
  * Search refinements YouTube's search doesn't offer: fewest views first, oldest first, and a view
  * count range. They work on the results loaded so far (YouTube still does the finding), so they
- * keep videos only. (From Vildor Pierre's fork of TubeHaus.)
+ * keep videos only. (From Vildor Pierre's fork of NuvexTube.)
  */
 data class SearchRefine(
     /** 0 none, 1 fewest views first, 2 oldest first */

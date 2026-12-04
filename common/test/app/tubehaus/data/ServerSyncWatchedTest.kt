@@ -414,22 +414,22 @@ class ServerSyncWatchedTest {
         assertFalse(store.isWatched(unwatched.id))
         assertTrue(srv.requests.none { it.second == "/api/p/yt/pos" })
 
-        // 404 on both /yt/watched and legacy fallback -> "notTubeHaus", no local change
+        // 404 on both /yt/watched and legacy fallback -> "notNuvexTube", no local change
         srv.overrideWatchedStatus = 404
         srv.overrideLegacyStatus = 404
-        assertEquals("notTubeHaus", sync.setWatched(unwatched, true))
+        assertEquals("notNuvexTube", sync.setWatched(unwatched, true))
         assertFalse(store.isWatched(unwatched.id))
         srv.overrideLegacyStatus = null
 
-        // 200 HTML instead of JSON -> "notTubeHaus", no local change
+        // 200 HTML instead of JSON -> "notNuvexTube", no local change
         srv.overrideWatchedStatus = 200
         srv.overrideWatchedBody = "<html>login</html>"
-        assertEquals("notTubeHaus", sync.setWatched(unwatched, true))
+        assertEquals("notNuvexTube", sync.setWatched(unwatched, true))
         assertFalse(store.isWatched(unwatched.id))
 
-        // 200 mismatched watched boolean -> "notTubeHaus", no local change
+        // 200 mismatched watched boolean -> "notNuvexTube", no local change
         srv.overrideWatchedBody = """{"ok":true,"watched":false}"""
-        assertEquals("notTubeHaus", sync.setWatched(unwatched, true))
+        assertEquals("notNuvexTube", sync.setWatched(unwatched, true))
         assertFalse(store.isWatched(unwatched.id))
         srv.overrideWatchedStatus = null
         srv.overrideWatchedBody = null

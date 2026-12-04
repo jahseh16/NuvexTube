@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 /**
  * The keyboard's media keys (play/pause, next, previous, stop) on Windows. Windows sends them to the window in
  * front, and the app's window (drawn by Compose, the picture by libmpv) doesn't answer them, so they did
- * nothing. A low-level keyboard hook on a thread of its own sees them. While TubeHaus is in front and a video or
+ * nothing. A low-level keyboard hook on a thread of its own sees them. While NuvexTube is in front and a video or
  * song is loaded the app answers them; otherwise they pass on (to its media session too, see WindowsMediaSession).
  */
 class WindowsMediaKeys(private val app: AppState) {
@@ -61,7 +61,7 @@ class WindowsMediaKeys(private val app: AppState) {
         // nothing loaded: the keys stay for whatever else plays
         if (app.playback.video == null && app.playback.song == null) return next()
         // another app in front: the keys go on to Windows, which hands them to the player that played last
-        // (TubeHaus too, through its media session); taking them here paused TubeHaus while music played elsewhere
+        // (NuvexTube too, through its media session); taking them here paused NuvexTube while music played elsewhere
         if (!inFront()) return next()
         if (wParam == WM_KEYDOWN.toLong()) app.scope.launch { pressed(key) }
         return 1L                          // taken (the key's release too)
@@ -70,7 +70,7 @@ class WindowsMediaKeys(private val app: AppState) {
     private val pid = ProcessHandle.current().pid().toInt()
     private val pidOut = Memory(4)
 
-    /** the window in front is one of TubeHaus's own */
+    /** the window in front is one of NuvexTube's own */
     private fun inFront(): Boolean {
         val u = user32 ?: return false
         val w = u.GetForegroundWindow() ?: return false

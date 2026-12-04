@@ -17,8 +17,8 @@ import app.tubehaus.engine.Sys
 import app.tubehaus.engine.hex
 import kotlin.random.Random
 
-// Import and export, so your data is never stuck in the app. The same formats the TubeHaus
-// server reads and writes: a full TubeHaus backup, Invidious' export, the CSV Google Takeout
+// Import and export, so your data is never stuck in the app. The same formats the NuvexTube
+// server reads and writes: a full NuvexTube backup, Invidious' export, the CSV Google Takeout
 // uses for subscriptions and OPML; on import also NewPipe, FreeTube (profiles, playlists, history)
 // and Takeout's history (JSON, HTML or CSV) and playlists (one CSV per playlist).
 
@@ -75,7 +75,7 @@ object Transfer {
                     val n = xml(s.name.ifEmpty { cid })
                     "\n      <outline text=\"$n\" title=\"$n\" type=\"rss\" xmlUrl=\"https://www.youtube.com/feeds/videos.xml?channel_id=$cid\"/>"
                 }
-                val x = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"1.1\">\n  <head><title>TubeHaus subscriptions</title></head>\n" +
+                val x = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"1.1\">\n  <head><title>NuvexTube subscriptions</title></head>\n" +
                     "  <body>\n    <outline text=\"YouTube\" title=\"YouTube\">$rows\n    </outline>\n  </body>\n</opml>\n"
                 "subscriptions-$day.opml" to x.encodeToByteArray()
             }

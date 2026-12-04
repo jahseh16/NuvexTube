@@ -26,7 +26,7 @@ import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
- * Optional: keeps the library in step with a TubeHaus server (the self-hosted web version), so
+ * Optional: keeps the library in step with a NuvexTube server (the self-hosted web version), so
  * the phone, the TV, the computer and the web share subscriptions, history and playlists.
  *
  * The server is the source of truth. A change made here goes to it within seconds (and waits in
@@ -158,8 +158,8 @@ class ServerSync(private val store: Store, private val scope: CoroutineScope) {
                 val answer = Net.post("$base/api/p/yt/watched", body.toString(), headers())
                 val obj = runCatching { storeJson.parseToJsonElement(answer) as? JsonObject }.getOrNull()
                 if (obj == null || obj["watched"] != JsonPrimitive(watched)) {
-                    problem.value = "notTubeHaus"
-                    return@withLock "notTubeHaus"
+                    problem.value = "notNuvexTube"
+                    return@withLock "notNuvexTube"
                 }
                 val serverPos = if (watched) {
                     val arr = obj["pos"] as? JsonArray
@@ -207,8 +207,8 @@ class ServerSync(private val store: Store, private val scope: CoroutineScope) {
             val answer = Net.post("$base$endpoint", payload.toString(), headers())
             val obj = runCatching { storeJson.parseToJsonElement(answer) as? JsonObject }.getOrNull()
             if (obj == null || obj["ok"] != JsonPrimitive(true)) {
-                problem.value = "notTubeHaus"
-                return "notTubeHaus"
+                problem.value = "notNuvexTube"
+                return "notNuvexTube"
             }
             store.dropQueuedWatchOps(v.id)
             store.applyWatchedLocal(v, watched, if (watched) posLen to posLen else null)
@@ -286,7 +286,7 @@ class ServerSync(private val store: Store, private val scope: CoroutineScope) {
 
     /**
      * Checks the server, merges this device's library into it, then takes the merged library.
-     * Returns null when it worked, or a short reason: "address", "login", "public", "notTubeHaus", "cert", "network: <why>".
+     * Returns null when it worked, or a short reason: "address", "login", "public", "notNuvexTube", "cert", "network: <why>".
      */
     suspend fun connect(address: String, user: String, pass: String): String? {
         val base = normalize(address) ?: return "address"
@@ -308,7 +308,7 @@ class ServerSync(private val store: Store, private val scope: CoroutineScope) {
         } catch (e: Exception) {
             return reason(e)
         }
-        if (h["ok"] != JsonPrimitive(true)) return "notTubeHaus"
+        if (h["ok"] != JsonPrimitive(true)) return "notNuvexTube"
         if (!h.at("app_sign_in").bool) return "noBrowserSignIn"
         val start = try {
             storeJson.parseToJsonElement(Net.post("$base/api/p/auth/app/start", buildJsonObject { put("name", name) }.toString(),
@@ -343,9 +343,9 @@ class ServerSync(private val store: Store, private val scope: CoroutineScope) {
             return reason(e)
         }
         val h = runCatching { storeJson.parseToJsonElement(health) as JsonObject }.getOrNull()
-            // a web page instead of JSON: not TubeHaus, or a login page the app can't fill in
-            ?: return "notTubeHaus"
-        if (h["ok"] != JsonPrimitive(true)) return "notTubeHaus"
+            // a web page instead of JSON: not NuvexTube, or a login page the app can't fill in
+            ?: return "notNuvexTube"
+        if (h["ok"] != JsonPrimitive(true)) return "notNuvexTube"
         // public instances keep libraries in each visitor's browser, not on the server
         if (h.at("public").bool) return "public"
         return mutex.withLock {
@@ -380,8 +380,8 @@ class ServerSync(private val store: Store, private val scope: CoroutineScope) {
 
     private fun reason(e: Exception) = when {
         e is HttpError && (e.code == 401 || e.code == 403) -> "login"
-        e is HttpError && e.code == 404 -> "notTubeHaus"
-        e is kotlinx.serialization.SerializationException -> "notTubeHaus"
+        e is HttpError && e.code == 404 -> "notNuvexTube"
+        e is kotlinx.serialization.SerializationException -> "notNuvexTube"
         // the server's certificate isn't one the device (or the certificates added for it) trusts
         causes(e).any { c -> c::class.simpleName.orEmpty().let { "SSLHandshake" in it || "CertPath" in it || "CertificateException" in it } ||
             c.message.orEmpty().let { "Trust anchor" in it || "certification path" in it || "not trusted" in it } } -> "cert"

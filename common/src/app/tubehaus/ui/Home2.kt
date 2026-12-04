@@ -75,7 +75,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /*
- * The TubeHaus 1.5 home (Settings → Design → TubeHaus 1.5): a few picks large across the top, turning
+ * The NuvexTube 1.5 home (Settings → Design → NuvexTube 1.5): a few picks large across the top, turning
  * by themselves, with the colours of the one on show spread softly behind the page; then what you were
  * watching, rows by where the videos come from (your subscriptions, what you watched, the topics you
  * like), and the rest as boxed cards that keep coming as you scroll.
@@ -209,7 +209,7 @@ private fun Home2(app: AppState, items: List<Item>, loading: Boolean, onEnd: sus
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val edge = if (phone) 16.dp else 28.dp
         val cols = if (phone) 1 else ((maxWidth - edge * 2) / 320.dp).toInt().coerceAtLeast(1)
-        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 32.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = barPadding(bottom = 32.dp)) {
             item(key = "head") { Column(Modifier.padding(horizontal = if (phone) 0.dp else edge - 12.dp)) { header() } }
             if ((app.platform.touch || app.platform.tv) && "greeting" !in off) item(key = "hello") { Greeting(app, edge) }
             if ("interests" !in off) item(key = "words") { Words(app, edge) }
@@ -254,14 +254,15 @@ private fun YtFeed(app: AppState, items: List<Item>, loading: Boolean, onEnd: su
         if (list.firstVisibleItemIndex > 6) list.scrollToItem(6)
         list.animateScrollToItem(0)
     }) {
-        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
-            item(key = "head") { header() }
+        // under the glass bars: the first card clear of the top bar, the last of the tabs (barPadding)
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = barPadding(top = 4.dp, bottom = 24.dp)) {
+            item(key = "head", contentType = "head") { header() }
             for ((i, v) in videos.withIndex()) {
-                if (i == 2 && shorts) item(key = "shorts") { ShortsShelf(app, 12.dp) }
+                if (i == 2 && shorts) item(key = "shorts", contentType = "shorts") { ShortsShelf(app, 12.dp) }
                 item(key = v.id, contentType = 0) { VideoCard(v, app, videos) }
             }
-            if (videos.size <= 2 && shorts) item(key = "shorts") { ShortsShelf(app, 12.dp) }
-            if (loading) item(key = "busy") { Busy() }
+            if (videos.size <= 2 && shorts) item(key = "shorts", contentType = "shorts") { ShortsShelf(app, 12.dp) }
+            if (loading) item(key = "busy", contentType = "busy") { Busy() }
         }
     }
 }

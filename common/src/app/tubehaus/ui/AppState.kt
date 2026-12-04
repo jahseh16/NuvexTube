@@ -58,7 +58,7 @@ sealed interface Screen {
     data object Recommended : Screen
     /** the bell: new uploads from the subscriptions since it was last opened */
     data object Notifications : Screen
-    /** what a paid YouTube plan sells and TubeHaus does for free, each with its switch */
+    /** what a paid YouTube plan sells and NuvexTube does for free, each with its switch */
     data object Perks : Screen
 }
 
@@ -116,7 +116,7 @@ class AppState(val platform: Platform, val store: Store, private val parent: App
     /** Home shows things outside what you usually watch */
     var discover by mutableStateOf(false)
 
-    /** the library shared with a TubeHaus server, when one is connected in Settings */
+    /** the library shared with a NuvexTube server, when one is connected in Settings */
     val sync: app.tubehaus.data.ServerSync by lazy { parent?.sync ?: app.tubehaus.data.ServerSync(store, scope) }
     private val watchedBusy = HashSet<String>()
 
@@ -144,59 +144,25 @@ class AppState(val platform: Platform, val store: Store, private val parent: App
         }
     }
 
-    /** a newer version to offer, found by [checkForUpdates] */
+    /** a newer version to offer: always null, NuvexTube has no release feed (updates are at codebuds.site) */
     var update by mutableStateOf<Remote.Release?>(null)
 
-    /** each time the app opens (at most every 10 minutes) unless [now]; [quiet]: say nothing when there is nothing new */
+    /**
+     * Each time the app opens (at most every 10 minutes) unless [now], when the setting is on: refreshes the
+     * list of YouTube clients the player asks for streams (Remote.refreshClients; the built-in list is the fallback).
+     * It doesn't look for new app versions: those are announced at https://www.codebuds.site.
+     */
     fun checkForUpdates(now: Boolean = false, quiet: Boolean = true) {
         val set = store.settings.value
-        // iOS: installed by hand (Sideloadly, AltStore), so a newer version opens its release page; the engine's fixes come here too
         if (!now && (!set.checkUpdates || Sys.nowMs() - set.checkedAt < 10 * 60_000L)) return
         scope.launch {
             store.settings.update { it.copy(checkedAt = Sys.nowMs()) }
             Remote.refreshClients()
-            val os = Sys.osName()
-            // Linux: the release page, to pick deb/rpm/tar.gz
-            // macOS: the Apple Silicon or the Intel build, whichever this Mac runs
-            val mac = if (Sys.osArch() == "aarch64") "-mac-arm64.dmg" else "-mac-x64.dmg"
-            val desktopFile = when { os.startsWith("Windows") -> ".msi"; os.startsWith("Mac") -> mac; else -> null }
-            // one release per version (app-v*) carries every platform's file
-            // Android: the APK signed with the same key as this one, or the system refuses it
-            // ("App not installed"): TubeHaus-release-*.apk for the release key, TubeHaus-*.apk otherwise
-            val pick: ((String) -> Boolean)? = when {
-                platform.name != "android" -> desktopFile?.let { f -> { n: String -> n.endsWith(f) } }
-                platform.releaseKey -> { n: String -> n.startsWith("TubeHaus-release-") && n.endsWith(".apk") }
-                else -> { n: String -> n.endsWith(".apk") && !n.startsWith("TubeHaus-release-") }
-            }
-            val r = Remote.newerReleaseWhere("app-v", VERSION, pick)
-            if (r != null && (now || r.version != store.settings.value.skipVersion)) update = r
-            else if (!quiet) toast(tr("TubeHaus is up to date"))
         }
     }
 
     /** a Wellbeing reminder on screen (a break, today's amount) */
     var reminder by mutableStateOf<String?>(null)
-    /** the one-time invitation to the Discord server is up */
-    var discord by mutableStateOf(false)
-
-    /**
-     * Once ever, a minute after the app opens: the Discord server, for someone who has used the app a while
-     * (ten videos watched or ten subscriptions), not on a TV (no browser to open it in) or in kids mode, and
-     * not over another dialog.
-     */
-    fun inviteToDiscordSoon() {
-        val s = store.settings.value
-        if (s.discordAsked || s.kids || platform.tv) return
-        scope.launch {
-            kotlinx.coroutines.delay(60_000)
-            val l = store.lib.value
-            val now = store.settings.value
-            if (now.discordAsked || now.kids || (l.hist.size < 10 && l.subs.size < 10)) return@launch
-            if (update != null || whatsNew != null || reminder != null) return@launch
-            discord = true
-        }
-    }
-
     /** the release notes on screen (WhatsNewDialog); empty while they load */
     var whatsNew by mutableStateOf<List<Remote.Notes>?>(null)
 
@@ -415,25 +381,6 @@ class AppState(val platform: Platform, val store: Store, private val parent: App
         toastJob = scope.launch {
             val r = snackbar.showSnackbar(msg, actionLabel = action, duration = androidx.compose.material3.SnackbarDuration.Long)
             if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) onAction()
-        }
-    }
-
-    /**
-     * Once, ever: after the fifth video watched for a while, or the first cast to a TV, a small note
-     * with a link to star the project on GitHub. Not on TVs (no browser to open it), never again after.
-     */
-    fun starNote(cast: Boolean = false) {
-        val s = store.settings.value
-        if (s.starAsked || platform.tv) return
-        if (!cast) {
-            store.settings.update { it.copy(watchedCount = it.watchedCount + 1) }
-            if (s.watchedCount + 1 < 5) return
-        }
-        store.settings.update { it.copy(starAsked = true) }
-        scope.launch {
-            val r = snackbar.showSnackbar(tr("Enjoying TubeHaus? A star on GitHub helps others find it."), actionLabel = tr("Star"),
-                withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Long)
-            if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) platform.openExternal("https://github.com/biolend83/tubehaus")
         }
     }
 }

@@ -36,7 +36,7 @@ fun main() = runBlocking {
             println("FAIL %-14s %s".format(name, e))
         }
     }
-    // TH_SERVER=https://tube.example.com (TH_SERVER_USER, TH_SERVER_PASS): videos through that TubeHaus server instead
+    // TH_SERVER=https://tube.example.com (TH_SERVER_USER, TH_SERVER_PASS): videos through that NuvexTube server instead
     System.getenv("TH_SERVER")?.let { server ->
         app.tubehaus.engine.ServerVideo.set(server, System.getenv("TH_SERVER_USER") ?: "", System.getenv("TH_SERVER_PASS") ?: "")
         fun first(url: String): String = Net.client.newCall(Request.Builder().url(url).header("Range", "bytes=0-999").build()).execute()

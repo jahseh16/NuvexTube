@@ -29,18 +29,18 @@ jobs:
         run: echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
       - name: Build APK
         env:
-          TUBEHAUS_KEYSTORE: ${{ startsWith(github.ref, 'refs/tags/') && secrets.KEYSTORE_B64 != '' && format('{0}/release.jks', runner.temp) || '' }}
-          TUBEHAUS_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          TUBEHAUS_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          TUBEHAUS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          NUVEXTUBE_KEYSTORE: ${{ startsWith(github.ref, 'refs/tags/') && secrets.KEYSTORE_B64 != '' && format('{0}/release.jks', runner.temp) || '' }}
+          NUVEXTUBE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          NUVEXTUBE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          NUVEXTUBE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          [ -z "$TUBEHAUS_KEYSTORE" ] && unset TUBEHAUS_KEYSTORE
+          [ -z "$NUVEXTUBE_KEYSTORE" ] && unset NUVEXTUBE_KEYSTORE
           ./gradlew --no-daemon :android:assembleRelease
-          mv android/build/outputs/apk/release/*.apk "TubeHaus-${GITHUB_REF_NAME//\//-}.apk"
+          mv android/build/outputs/apk/release/*.apk "NuvexTube-${GITHUB_REF_NAME//\//-}.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: TubeHaus-*.apk
+          path: NuvexTube-*.apk
 
   windows:
     # x64: the .msi (older apps update from it), a setup .exe and a portable .zip;
@@ -93,21 +93,21 @@ jobs:
           out=desktop/build/compose/binaries/main-release
           if [ "${{ matrix.arch }}" = x64 ]; then
             ./gradlew --no-daemon :desktop:packageReleaseMsi :desktop:packageReleaseExe :desktop:createReleaseDistributable
-            cp "$(find $out/msi -name '*.msi' | head -1)" "TubeHaus-$ver.msi"
-            cp "$(find $out/exe -name '*.exe' | head -1)" "TubeHaus-$ver-win-x64-setup.exe"
+            cp "$(find $out/msi -name '*.msi' | head -1)" "NuvexTube-$ver.msi"
+            cp "$(find $out/exe -name '*.exe' | head -1)" "NuvexTube-$ver-win-x64-setup.exe"
           else
             ./gradlew --no-daemon :desktop:createReleaseDistributable
           fi
-          # portable: unzip anywhere and run TubeHaus.exe
-          (cd $out/app && 7z a -tzip "$GITHUB_WORKSPACE/TubeHaus-$ver-win-${{ matrix.arch }}-portable.zip" TubeHaus >/dev/null)
-          ls -la TubeHaus-*
+          # portable: unzip anywhere and run NuvexTube.exe
+          (cd $out/app && 7z a -tzip "$GITHUB_WORKSPACE/NuvexTube-$ver-win-${{ matrix.arch }}-portable.zip" NuvexTube >/dev/null)
+          ls -la NuvexTube-*
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ matrix.arch }}
           path: |
-            TubeHaus-*.msi
-            TubeHaus-*.exe
-            TubeHaus-*.zip
+            NuvexTube-*.msi
+            NuvexTube-*.exe
+            NuvexTube-*.zip
 
   linux:
     # the packages use the system's libmpv; where there is none the app downloads libmpv-linux-<arch>.tar.gz
@@ -138,11 +138,11 @@ jobs:
           ./gradlew --no-daemon :desktop:packageReleaseDeb :desktop:packageReleaseRpm :desktop:packageReleaseAppImage
           ver=$(sed -n 's/^app.version=//p' gradle.properties)
           out=desktop/build/compose/binaries/main-release
-          cp "$(find $out/deb -name '*.deb' | head -1)" "TubeHaus-$ver-linux-${{ matrix.deb }}.deb"
-          cp "$(find $out/rpm -name '*.rpm' | head -1)" "TubeHaus-$ver-linux-${{ matrix.rpm }}.rpm"
+          cp "$(find $out/deb -name '*.deb' | head -1)" "NuvexTube-$ver-linux-${{ matrix.deb }}.deb"
+          cp "$(find $out/rpm -name '*.rpm' | head -1)" "NuvexTube-$ver-linux-${{ matrix.rpm }}.rpm"
           app=$(find $out/app -mindepth 1 -maxdepth 1 -type d | head -1)
-          tar -C "$(dirname "$app")" -czf "TubeHaus-$ver-linux-${{ matrix.tar }}.tar.gz" "$(basename "$app")"
-          ls -la TubeHaus-*
+          tar -C "$(dirname "$app")" -czf "NuvexTube-$ver-linux-${{ matrix.tar }}.tar.gz" "$(basename "$app")"
+          ls -la NuvexTube-*
       - name: Build .AppImage
         # one file to download, make executable and run; libmpv as for the other packages
         continue-on-error: true
@@ -151,24 +151,24 @@ jobs:
           arch=$(uname -m)
           app=$(find desktop/build/compose/binaries/main-release/app -mindepth 1 -maxdepth 1 -type d | head -1)
           mkdir -p AppDir
-          cp -a "$app" AppDir/TubeHaus
-          cp packaging/flatpak/icon.png AppDir/io.github.biolend83.TubeHaus.png
+          cp -a "$app" AppDir/NuvexTube
+          cp packaging/flatpak/icon.png AppDir/com.nuvex.tube.png
           cp packaging/flatpak/icon.png AppDir/.DirIcon
-          sed 's/^Exec=.*/Exec=TubeHaus/' packaging/flatpak/io.github.biolend83.TubeHaus.desktop > AppDir/io.github.biolend83.TubeHaus.desktop
-          printf '%s\n' '#!/bin/sh' 'here="$(dirname "$(readlink -f "$0")")"' 'exec "$here/TubeHaus/bin/TubeHaus" "$@"' > AppDir/AppRun
+          sed 's/^Exec=.*/Exec=NuvexTube/' packaging/flatpak/com.nuvex.tube.desktop > AppDir/com.nuvex.tube.desktop
+          printf '%s\n' '#!/bin/sh' 'here="$(dirname "$(readlink -f "$0")")"' 'exec "$here/NuvexTube/bin/NuvexTube" "$@"' > AppDir/AppRun
           chmod +x AppDir/AppRun
           curl -fsSL -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$arch.AppImage"
           chmod +x appimagetool
-          ARCH=$arch APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool --no-appstream AppDir "TubeHaus-$ver-linux-$arch.AppImage"
-          ls -la TubeHaus-*.AppImage
+          ARCH=$arch APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool --no-appstream AppDir "NuvexTube-$ver-linux-$arch.AppImage"
+          ls -la NuvexTube-*.AppImage
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.tar }}
           path: |
-            TubeHaus-*.deb
-            TubeHaus-*.rpm
-            TubeHaus-*.tar.gz
-            TubeHaus-*.AppImage
+            NuvexTube-*.deb
+            NuvexTube-*.rpm
+            NuvexTube-*.tar.gz
+            NuvexTube-*.AppImage
             libmpv-linux-*.tar.gz
 
   mac:
@@ -246,15 +246,15 @@ jobs:
           ./gradlew --no-daemon :desktop:packageReleaseDmg :desktop:createReleaseDistributable
           ver=$(sed -n 's/^app.version=//p' gradle.properties)
           out=desktop/build/compose/binaries/main-release
-          cp "$(find $out/dmg -name '*.dmg' | head -1)" "TubeHaus-$ver-mac-${{ matrix.arch }}.dmg"
-          ditto -c -k --keepParent "$(find $out/app -maxdepth 1 -name '*.app' | head -1)" "TubeHaus-$ver-mac-${{ matrix.arch }}.zip"
-          ls -la TubeHaus-*
+          cp "$(find $out/dmg -name '*.dmg' | head -1)" "NuvexTube-$ver-mac-${{ matrix.arch }}.dmg"
+          ditto -c -k --keepParent "$(find $out/app -maxdepth 1 -name '*.app' | head -1)" "NuvexTube-$ver-mac-${{ matrix.arch }}.zip"
+          ls -la NuvexTube-*
       - uses: actions/upload-artifact@v4
         with:
           name: mac-${{ matrix.arch }}
           path: |
-            TubeHaus-*.dmg
-            TubeHaus-*.zip
+            NuvexTube-*.dmg
+            NuvexTube-*.zip
 
   release:
     # also when a best-effort build (Windows on ARM) failed: that file is then just missing
@@ -281,6 +281,6 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" $files SHA256SUMS-desktop.txt --repo "$GITHUB_REPOSITORY" --clobber
           else
             # a pre-release, so it never becomes the server's "latest release"
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "TubeHaus ${GITHUB_REF_NAME#*-v} · Android, Windows, macOS, Linux" \
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "NuvexTube ${GITHUB_REF_NAME#*-v} · Android, Windows, macOS, Linux" \
               --prerelease --latest=false --notes "Android, Windows, macOS and Linux" $files SHA256SUMS-desktop.txt
           fi

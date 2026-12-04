@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=TubeHaus
+Name=NuvexTube
 GenericName=YouTube client
 Comment=Private YouTube client: no Google account, no ads, no tracking
-Exec=tubehaus
+Exec=nuvextube
 Icon=${SNAP}/meta/gui/icon.png
 Terminal=false
 Categories=AudioVideo;Video;Player;

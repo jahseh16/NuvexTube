@@ -41,6 +41,8 @@ dependencies {
     // QuickJS, the JavaScript engine SABR runs in (JsSabr)
     implementation("io.github.dokar3:quickjs-kt:1.0.5")
     implementation("io.coil-kt.coil3:coil-compose:3.2.0")
+    // real blur behind the glass bars (ui/Glass.kt): RenderEffect on Android 12+, Skia on the desktop
+    implementation("dev.chrisbanes.haze:haze:1.6.10")
     implementation("com.squareup.okio:okio:3.10.2")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.2.0")
     implementation("net.java.dev.jna:jna:5.17.0")
@@ -63,16 +65,16 @@ compose.desktop {
                 os.startsWith("Mac") -> targetFormats(TargetFormat.Dmg)
                 else -> targetFormats(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
             }
-            packageName = "TubeHaus"
+            packageName = "NuvexTube"
             packageVersion = appVersion
             description = "YouTube on your own terms"
-            vendor = "TubeHaus"
+            vendor = "NuvexTube"
             copyright = "GPL-3.0"
             // libmpv-2.dll goes in resources/windows (not in git: see README)
             appResourcesRootDir.set(project.layout.projectDirectory.dir("resources"))
             modules("java.net.http", "jdk.unsupported", "jdk.httpserver")
             windows {
-                menuGroup = "TubeHaus"
+                menuGroup = "NuvexTube"
                 shortcut = true
                 dirChooser = true
                 perUserInstall = true
@@ -82,7 +84,7 @@ compose.desktop {
             // macOS: libmpv comes inside the app (resources/macos, filled by CI from Homebrew), else Homebrew's or
             // MacPorts' mpv; the app isn't signed or notarized (right-click → Open the first time)
             macOS {
-                bundleID = "io.github.biolend83.tubehaus"
+                bundleID = "com.nuvex.tube"
                 appCategory = "public.app-category.video"
                 // macOS wants the first number above 0: 0.3.3 becomes 1.3.3 inside the bundle only (files keep 0.3.3)
                 packageVersion = "1." + appVersion.substringAfter('.')
@@ -90,8 +92,8 @@ compose.desktop {
             }
             // Linux uses the system's libmpv, else the app downloads it once from the release (MpvDownload.kt)
             linux {
-                packageName = "tubehaus"
-                debMaintainer = "biolend83 <258010694+biolend83@users.noreply.github.com>"
+                packageName = "nuvextube"
+                debMaintainer = "NuvexTube <noreply@nuvextube.invalid>"
                 menuGroup = "AudioVideo"
                 appCategory = "Video"
                 rpmLicenseType = "GPL-3.0-only"

@@ -2,7 +2,6 @@ package app.tubehaus.ui
 
 import app.tubehaus.engine.Sys
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.collectAsState
@@ -11,6 +10,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -102,19 +103,23 @@ object HomeCtl {
 
 @Composable
 fun HomeScreen(app: AppState) {
+    // a phone: Home runs under the glass bars; what isn't the feed (whose lists pad themselves) keeps clear of them
+    val clear = Modifier.fillMaxSize().padding(LocalBarPadding.current)
     // kids mode: the new videos of the picked channels
-    if (app.store.settings.value.kids) { SubsScreen(app); return }
+    if (app.store.settings.value.kids) { Box(clear) { CompositionLocalProvider(LocalBarPadding provides PaddingValues(0.dp)) { SubsScreen(app) } }; return }
     if (app.store.settings.value.homeOff) {
-        FeedOff(tr("The home feed is off"), tr("Search for what you came for, or open your subscriptions.")) {
-            Button(onClick = { app.go(Screen.Search()) }) { Text(tr("Search")) }
-            TextButton(onClick = { app.go(Screen.Subs) }) { Text(tr("Subscriptions")) }
+        Box(clear) {
+            FeedOff(tr("The home feed is off"), tr("Search for what you came for, or open your subscriptions.")) {
+                Button(onClick = { app.go(Screen.Search()) }) { Text(tr("Search")) }
+                TextButton(onClick = { app.go(Screen.Subs) }) { Text(tr("Subscriptions")) }
+            }
         }
         return
     }
     val profile = app.store.settings.state.collectAsState().value.profile
     var askTopics by remember(profile) { mutableStateOf(app.rec.needsTopics()) }
     if (askTopics) {
-        TopicPicker(app) { askTopics = false }
+        Box(clear) { TopicPicker(app) { askTopics = false } }
         return
     }
     val scope = rememberCoroutineScope()
@@ -150,10 +155,11 @@ fun HomeScreen(app: AppState) {
     }
     HomeCtl.changed = { HomeCache.items.clear(); app.rec.clearCache(); scope.launch { load(false) } }
     when {
-        HomeCache.items.isEmpty() && loading -> Skeleton()
-        HomeCache.items.isEmpty() && error != null -> Problem(error!!) { scope.launch { load(false) } }
-        HomeCache.items.isEmpty() -> Empty(tr("Nothing to show yet. Search for something you like"))
-        else -> HomeFeed(
+        HomeCache.items.isEmpty() && loading -> Box(clear) { Skeleton() }
+        HomeCache.items.isEmpty() && error != null -> Box(clear) { Problem(error!!) { scope.launch { load(false) } } }
+        HomeCache.items.isEmpty() -> Box(clear) { Empty(tr("Nothing to show yet. Search for something you like")) }
+        // each video a rounded card of its own (VideoCard, on a phone)
+        else -> CompositionLocalProvider(LocalFeedCards provides true) { HomeFeed(
             HomeCache.items, app, loading = loading,
             onEnd = { load(true) },
             hero = LocalLook.current == 1 && !app.discover,
@@ -166,7 +172,7 @@ fun HomeScreen(app: AppState) {
                 else ResumeCard(app)
                 NearbyBanner(app)
             },
-        )
+        ) }
     }
 }
 
@@ -327,7 +333,7 @@ fun Welcome(app: AppState) {
                 "NewPipe" to tr("Subscriptions → ⋮ → Export to → File"),
                 "FreeTube" to tr("Settings → Data settings → Export subscriptions"),
                 "Invidious" to tr("Settings → Import/Export → Export subscriptions"),
-                "TubeHaus · OPML" to tr("a TubeHaus backup, or any feed reader's OPML"),
+                "NuvexTube · OPML" to tr("a NuvexTube backup, or any feed reader's OPML"),
             )) {
                 Column(
                     Modifier.fillMaxWidth().padding(vertical = 4.dp)

@@ -10,11 +10,11 @@ val appVersionCode = providers.gradleProperty("app.versionCode").get().toInt()
 val okHttpVersion = providers.gradleProperty("okhttp.version").get()
 
 android {
-    namespace = "app.tubehaus.android"
+    namespace = "com.nuvex.tube"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.biolend83.tubehaus"
+        applicationId = "com.nuvex.tube"
         minSdk = 25
         targetSdk = 36
         versionCode = appVersionCode
@@ -23,7 +23,7 @@ android {
         val sabrOnly = (findProperty("sabrOnly") ?: "false").toString()
         manifestPlaceholders["sabrOnly"] = sabrOnly
         // the test build installs beside the real app: its own id and name
-        manifestPlaceholders["appLabel"] = if (sabrOnly == "true") "TubeHaus-test" else "TubeHaus"
+        manifestPlaceholders["appLabel"] = if (sabrOnly == "true") "NuvexTube-test" else "NuvexTube"
         if (sabrOnly == "true") applicationIdSuffix = ".test"
         // -Parm64=true: an APK for 64-bit ARM phones only (most phones; much smaller)
         if (findProperty("arm64") == "true") ndk.abiFilters += "arm64-v8a"
@@ -50,12 +50,12 @@ android {
 
     signingConfigs {
         // the release key lives outside the repository; without it the APK is signed with the debug key
-        val ks = providers.environmentVariable("TUBEHAUS_KEYSTORE").orNull
+        val ks = providers.environmentVariable("NUVEXTUBE_KEYSTORE").orNull
         if (ks != null) create("release") {
             storeFile = file(ks)
-            storePassword = providers.environmentVariable("TUBEHAUS_KEYSTORE_PASSWORD").get()
-            keyAlias = providers.environmentVariable("TUBEHAUS_KEY_ALIAS").getOrElse("tubehaus")
-            keyPassword = providers.environmentVariable("TUBEHAUS_KEY_PASSWORD").orNull ?: storePassword
+            storePassword = providers.environmentVariable("NUVEXTUBE_KEYSTORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("NUVEXTUBE_KEY_ALIAS").getOrElse("nuvextube")
+            keyPassword = providers.environmentVariable("NUVEXTUBE_KEY_PASSWORD").orNull ?: storePassword
         }
     }
 
@@ -126,6 +126,8 @@ dependencies {
     // QuickJS, the JavaScript engine SABR can run in without a WebView (JsSabr)
     implementation("io.github.dokar3:quickjs-kt:1.0.5")
     implementation("io.coil-kt.coil3:coil-compose:3.2.0")
+    // real blur behind the glass bars (ui/Glass.kt): RenderEffect on Android 12+, Skia on the desktop
+    implementation("dev.chrisbanes.haze:haze:1.6.10")
     implementation("com.squareup.okio:okio:3.10.2")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.2.0")
 }

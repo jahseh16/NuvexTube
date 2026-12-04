@@ -3,8 +3,8 @@ package app.tubehaus.desktop
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * YouTube links opened in TubeHaus from anywhere on the computer (discussion #187). Windows gives a browser's
- * links only to the default browser, so TubeHaus answers its own scheme, tubehaus://, as FreeTube does
+ * YouTube links opened in NuvexTube from anywhere on the computer (discussion #187). Windows gives a browser's
+ * links only to the default browser, so NuvexTube answers its own scheme, tubehaus://, as FreeTube does
  * freetube://: a browser extension that redirects (Redirector, LibRedirect) turns youtube.com/watch?v=... into
  * tubehaus://youtube.com/watch?v=..., and a link given on the command line opens too. Windows: the scheme is set
  * under the user's own Classes key (no administrator needed) by the installed app; Linux: by its .desktop file.
@@ -30,7 +30,7 @@ object LinkHandler {
         return "https://$s"
     }
 
-    /** Windows, the installed app: tubehaus:// opens this TubeHaus.exe (set again on each start, so a moved app stays right) */
+    /** Windows, the installed app: tubehaus:// opens this NuvexTube.exe (set again on each start, so a moved app stays right) */
     fun register() {
         if (!System.getProperty("os.name").startsWith("Windows")) return
         val exe = Autostart.exe ?: return
@@ -41,7 +41,7 @@ object LinkHandler {
                 |Windows Registry Editor Version 5.00
                 |
                 |[HKEY_CURRENT_USER\Software\Classes\tubehaus]
-                |@="URL:TubeHaus"
+                |@="URL:NuvexTube"
                 |"URL Protocol"=""
                 |
                 |[HKEY_CURRENT_USER\Software\Classes\tubehaus\DefaultIcon]

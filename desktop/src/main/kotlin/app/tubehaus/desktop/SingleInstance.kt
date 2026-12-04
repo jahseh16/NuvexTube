@@ -9,7 +9,7 @@ import java.nio.channels.FileLock
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * One TubeHaus at a time: opening it again (the shortcut, Start with Windows' copy while one waits in the tray)
+ * One NuvexTube at a time: opening it again (the shortcut, Start with Windows' copy while one waits in the tray)
  * brings the window that is already open to the front instead of starting a second app with its own player.
  * The first one holds a lock on `instance.lock` in the data folder and listens on a local port written next to it;
  * a later one finds the lock taken, tells that port to show the window and ends.
@@ -19,13 +19,13 @@ object SingleInstance {
     val wakes = MutableStateFlow(0)
     private var lock: FileLock? = null
 
-    /** true: this is the only TubeHaus, go on; false: another one was told to come forward, end this one */
+    /** true: this is the only NuvexTube, go on; false: another one was told to come forward, end this one */
     fun claim(dir: File): Boolean {
         dir.mkdirs()
         val portFile = File(dir, "instance.port")
         val got = runCatching { RandomAccessFile(File(dir, "instance.lock"), "rw").channel.tryLock() }.getOrNull()
         if (got == null) {
-            // another TubeHaus has it: ask it to show itself. If it doesn't answer (stuck, or quitting), start anyway
+            // another NuvexTube has it: ask it to show itself. If it doesn't answer (stuck, or quitting), start anyway
             val asked = runCatching {
                 Socket(InetAddress.getLoopbackAddress(), portFile.readText().trim().toInt()).use { s ->
                     s.soTimeout = 2_000

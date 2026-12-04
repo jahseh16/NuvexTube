@@ -1,6 +1,5 @@
 package app.tubehaus.ui
 
-import androidx.compose.material3.ModalBottomSheet
 import app.tubehaus.engine.Details
 import app.tubehaus.engine.Sys
 import androidx.compose.animation.AnimatedVisibility
@@ -33,7 +32,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.pager.PagerState

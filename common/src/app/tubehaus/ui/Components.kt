@@ -89,7 +89,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -478,10 +477,9 @@ fun VideoMenu(v: Video, app: AppState, extra: List<Pair<String, () -> Unit>> = e
 @Composable
 private fun VideoSheet(v: Video, app: AppState, entries: List<MenuEntry>, close: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    androidx.compose.material3.ModalBottomSheet(
+    ModalBottomSheet(
         onDismissRequest = close,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = c.surfaceContainer,
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             // which video this is about
@@ -527,11 +525,14 @@ fun VideoCard(v: Video, app: AppState, queue: List<Video> = emptyList()) {
     // as the web app 1.0 draws them: a rounded picture (on a phone inside the page's 12dp margin,
     // one video per row), the avatar lined up with its edge, a bold title, the rows well apart
     val phone = LocalCompact.current
-    val bleed = phone && LocalPlatform.current.touch
-    Column(Modifier.fillMaxWidth().padding(horizontal = if (phone && !bleed) 12.dp else 0.dp)
-        .warmOnPress(app, v).tvClickable(RoundedCornerShape(if (bleed) 0.dp else 18.dp), onLongClick = { menu.value = true }) { app.watch(v, queue) }.padding(bottom = if (bleed) 20.dp else if (phone) 22.dp else 32.dp)) {
-        if (!app.store.settings.value.hideThumbs) Thumb(v, app, Modifier.fillMaxWidth(), rounded = if (bleed) 0 else 16)
-        Row(Modifier.padding(top = if (phone) 10.dp else 12.dp, start = if (bleed) 12.dp else 0.dp, end = if (bleed) 4.dp else 0.dp)) {
+    // Home on a phone: each video in a rounded card of its own, a little apart from the next (FeedCard)
+    val card = phone && LocalFeedCards.current
+    val bleed = phone && LocalPlatform.current.touch && !card
+    Column((if (card) Modifier.fillMaxWidth().feedCard() else Modifier.fillMaxWidth().padding(horizontal = if (phone && !bleed) 12.dp else 0.dp))
+        .warmOnPress(app, v).tvClickable(if (card) FeedCardShape else RoundedCornerShape(if (bleed) 0.dp else 18.dp), onLongClick = { menu.value = true }) { app.watch(v, queue) }
+        .padding(bottom = if (card) 12.dp else if (bleed) 20.dp else if (phone) 22.dp else 32.dp)) {
+        if (!app.store.settings.value.hideThumbs) Thumb(v, app, Modifier.fillMaxWidth(), rounded = if (bleed || card) 0 else 16)
+        Row(Modifier.padding(top = if (phone) 10.dp else 12.dp, start = if (bleed || card) 12.dp else 0.dp, end = if (bleed || card) 4.dp else 0.dp)) {
             if (v.channelId.isNotEmpty()) {
                 Avatar(channelAvatar(app, v.channelId, v.avatar), 36,
                     Modifier.notOnTv().clickable { app.go(Screen.Channel(v.channelId, v.author)) })
@@ -653,7 +654,7 @@ fun SubscribeButton(cid: String, name: String, thumb: String, app: AppState) {
             Text(tr(if (subbed) "Subscribed" else "Subscribe"), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             if (withBell) Icon(Sym.KeyboardArrowDown.outline, null, Modifier.padding(start = 2.dp).size(18.dp))
         }
-        androidx.compose.material3.DropdownMenu(menu, onDismissRequest = { menu = false }) {
+        DropdownMenu(menu, onDismissRequest = { menu = false }) {
             androidx.compose.material3.DropdownMenuItem(
                 text = { Text(tr("All notifications")) },
                 leadingIcon = { Icon(Sym.Notifications.fill, null) },
@@ -802,7 +803,8 @@ fun ItemGrid(
         state = state,
         modifier = Modifier.let { if (big) it.widthIn(max = 1120.dp) else it }.fillMaxSize(),
         horizontalArrangement = Arrangement.spacedBy(if (app.desk && !rows) 16.dp else if (LocalCompact.current || look == 3) 0.dp else if (tv) 22.dp else 20.dp),
-        contentPadding = PaddingValues(horizontal = if (LocalCompact.current) 0.dp else if (tv) TV_EDGE else 24.dp, vertical = if (tv) 16.dp else 8.dp),
+        // Home on a phone runs under the glass bars: its first and last cards clear of them (barPadding)
+        contentPadding = (if (LocalCompact.current) 0.dp else if (tv) TV_EDGE else 24.dp).let { h -> barPadding(start = h, end = h, top = if (tv) 16.dp else 8.dp, bottom = if (tv) 16.dp else 8.dp) },
     ) {
         if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
         // with a shelf: the first items, the shelf across, the rest
@@ -854,7 +856,13 @@ fun Refreshable(app: AppState, refresh: (suspend () -> Unit)?, atTop: () -> Bool
     val homeStart = remember { home }
     LaunchedEffect(home) { if (home != homeStart && !atTop()) toTop() }
     if (refresh != null && app.platform.touch && !app.platform.tv) {
-        androidx.compose.material3.pulltorefresh.PullToRefreshBox(busy, again, Modifier.fillMaxSize()) { content() }
+        // under the glass top bar (Home on a phone) the spinner comes down below it, not behind it
+        val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+        val below = LocalBarPadding.current.calculateTopPadding()
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(busy, again, Modifier.fillMaxSize(), state = pull, indicator = {
+            androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(state = pull, isRefreshing = busy,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = below), color = accent)
+        }) { content() }
     } else content()
 }
 
@@ -1226,7 +1234,7 @@ fun Narrow(content: @Composable () -> Unit) {
 /** the kind of card an item becomes: lists reuse a scrolled-away card only for one of the same kind, which keeps scrolling smooth */
 fun kindOf(it: Item): Int = when (it) { is Video -> if (it.short) 1 else 0; is Channel -> 2; else -> 3 }
 
-/** Design 3 (TubeHaus 1.5): an opaque rounded box with the channel's picture; a plain card on a phone */
+/** Design 3 (NuvexTube 1.5): an opaque rounded box with the channel's picture; a plain card on a phone */
 @Composable
 fun BigCard(v: Video, app: AppState, queue: List<Video> = emptyList()) {
     if (app.dismissed(v)) return
@@ -1365,11 +1373,19 @@ fun BackHook(app: AppState, enabled: Boolean, onBack: () -> Unit) {
  */
 @Composable
 fun Segment(first: Boolean, last: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val big = 24.dp
-    val small = 6.dp
-    val shape = RoundedCornerShape(if (first) big else small, if (first) big else small, if (last) big else small, if (last) big else small)
-    Box(modifier.fillMaxWidth().padding(top = if (first) 0.dp else 2.dp).clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)) { content() }
+    // the four shapes made once, not one per row each time a row is drawn: middle, last, first, alone
+    // the glass look: 16 dp outer corners, glass (or solid) fill and its edge of light (ui/Glass.kt)
+    val shape = SEGMENT_SHAPES[(if (first) 2 else 0) + (if (last) 1 else 0)]
+    Box(modifier.fillMaxWidth().padding(top = if (first) 0.dp else 2.dp).nuvexGlass(shape)) { content() }
 }
+
+/** [Segment]'s corners: 16 dp outside the group, 6 dp between its rows */
+private val SEGMENT_SHAPES = listOf(
+    RoundedCornerShape(6.dp, 6.dp, 6.dp, 6.dp),
+    RoundedCornerShape(6.dp, 6.dp, 16.dp, 16.dp),
+    RoundedCornerShape(16.dp, 16.dp, 6.dp, 6.dp),
+    RoundedCornerShape(16.dp),
+)
 
 /** a section's name over its group: small, bold, in the accent colour */
 @Composable

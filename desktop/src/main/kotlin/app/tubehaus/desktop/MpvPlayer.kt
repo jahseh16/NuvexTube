@@ -175,7 +175,7 @@ class MpvPlayer : VideoPlayer {
             box = boxStyle == "background-box" || o("sub-border-style", "opaque-box") >= 0
             if (box) o("sub-shadow-offset", "0") else o("sub-border-size", "2.5")
             capOpts { k, v -> o(k, v) }
-            o("audio-display", "no"); o("audio-client-name", "TubeHaus")
+            o("audio-display", "no"); o("audio-client-name", "NuvexTube")
             o("audio-device", audioDevice.ifEmpty { "auto" })
             o("terminal", "no"); o("msg-level", "all=warn")
             if (l.mpv_initialize(p) < 0) { l.mpv_terminate_destroy(p); return null }
@@ -463,7 +463,7 @@ class MpvPlayer : VideoPlayer {
             }
             track == null -> null
             str(l, p, "current-ao").isNullOrEmpty() -> "No sound: the speaker or headphones wouldn't open. Pick one in Settings → Playback → Sound output."
-            str(l, p, "ao-mute") == "yes" || num(l, p, "ao-volume")?.let { it <= 0.0 } == true -> "No sound: TubeHaus is muted or at 0 in the system's volume mixer."
+            str(l, p, "ao-mute") == "yes" || num(l, p, "ao-volume")?.let { it <= 0.0 } == true -> "No sound: NuvexTube is muted or at 0 in the system's volume mixer."
             else -> null
         }
         if (problem == null) { soundBad = 0; return null }

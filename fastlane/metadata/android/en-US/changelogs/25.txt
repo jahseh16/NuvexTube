@@ -1,1 +1,1 @@
-- Videos play through the connected TubeHaus server, when one is connected
+- Videos play through the connected NuvexTube server, when one is connected

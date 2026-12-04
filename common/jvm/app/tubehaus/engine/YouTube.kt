@@ -52,7 +52,7 @@ object YouTube {
 
     // ------------------------------------------------------------------ player
     /**
-     * The streams of one video: through the connected TubeHaus server when there is one
+     * The streams of one video: through the connected NuvexTube server when there is one
      * (see [ServerVideo]), and from this device when there isn't or the server can't.
      */
     /**

@@ -335,7 +335,7 @@ class Feed(private val store: Store) {
     // ---- live now (#237): RSS lists a channel's 15 newest uploads, so a stream that began hours or days ago
     // (a 24/7 radio, a news channel's live desk) isn't in it, and one that is shows as a plain upload. The
     // channel's Live tab says what is live right now: read each refresh for channels that streamed lately, once a
-    // day for the others, at most LIVE_ASK_MAX a refresh, the longest unread first (as the TubeHaus server does).
+    // day for the others, at most LIVE_ASK_MAX a refresh, the longest unread first (as the NuvexTube server does).
     private class LiveNow(val at: Long, val recent: Boolean, val live: List<Video>, val seen: Map<String, Long>)
     private val live = Sys.concurrentMap<String, LiveNow>()
     private val liveTried = Sys.concurrentMap<String, Long>()

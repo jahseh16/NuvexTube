@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,7 +46,7 @@ fun WhatsNewDialog(app: AppState, notes: List<Remote.Notes>) {
                 items(notes, key = { it.version }) { n ->
                     // focusable: a TV remote moves through the versions, and the list scrolls with it
                     Column(Modifier.fillMaxWidth().focusable().padding(bottom = 16.dp)) {
-                        Text("TubeHaus ${n.version}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 6.dp))
+                        Text("NuvexTube ${n.version}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 6.dp))
                         NoteLines(n.lines)
                     }
                 }
@@ -55,7 +54,7 @@ fun WhatsNewDialog(app: AppState, notes: List<Remote.Notes>) {
         },
         confirmButton = { TextButton(modifier = Modifier.focusRequester(first), onClick = { app.whatsNew = null }) { Text(tr("Close")) } },
         dismissButton = {
-            TextButton(onClick = { app.platform.openExternal("https://github.com/biolend83/tubehaus/releases"); app.whatsNew = null }) { Text(tr("All releases")) }
+            TextButton(onClick = { app.platform.openExternal("https://www.codebuds.site"); app.whatsNew = null }) { Text(tr("All releases")) }
         },
     )
 }

@@ -11,6 +11,16 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalLayoutDirection
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.togetherWith
@@ -85,7 +95,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -137,6 +146,9 @@ fun App(app: AppState) {
     val settings by app.store.settings.state.collectAsState()
     val lang = settings.lang.ifEmpty { "en" }
     L.lang = lang
+    // the glass look follows Settings → Appearance & Glass at once (ui/Glass.kt; read by the theme below)
+    Color(settings.accentColor).let { if (NuvexLook.accent != it) NuvexLook.accent = it }
+    if (NuvexLook.glass != settings.glass) NuvexLook.glass = settings.glass
     Sym.apple = app.platform.name == "ios"
     InnerTube.hl = if (lang == "zh") "zh-CN" else lang
     InnerTube.gl = settings.region.ifEmpty { app.platform.deviceRegion() }.uppercase()
@@ -173,9 +185,11 @@ fun App(app: AppState) {
                 // TV: buttons, tabs and menu rows the remote has selected glow teal, clearly enough for the sofa
                 LocalRippleConfiguration provides if (tv) RippleConfiguration(Teal, RippleAlpha(0.16f, 0.34f, 0.08f, 0.2f)) else LocalRippleConfiguration.current,
             ) {
+                // the deep black page with the accent's ambient lights, under every screen (ui/Glass.kt)
                 Surface(
-                    Modifier.fillMaxSize().let { if (tv) it.onPreviewKeyEvent { e -> tvKey(app, e) } else it },
-                    color = MaterialTheme.colorScheme.background,
+                    Modifier.fillMaxSize().ambientBackground().let { if (tv) it.onPreviewKeyEvent { e -> tvKey(app, e) } else it },
+                    color = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onBackground,
                 ) {
                     // phones get the phone layout; tablets and the desktop the wide one
                     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -195,16 +209,19 @@ fun App(app: AppState) {
                             LocalCompact provides (app.platform.touch && maxWidth < 600.dp),
                             LocalDensity provides Density(d.density, d.fontScale * settings.textScale),
                         ) {
+                            // the app runs behind the status bar (edge to edge): the shell's top bar keeps clear of it, the
+                            // other screens here step below it
+                            val clear = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)
                             when {
-                                settings.lang.isEmpty() -> LanguagePicker(app)
-                                !settings.welcomed && app.store.lib.value.subs.isEmpty() -> Welcome(app)
+                                settings.lang.isEmpty() -> Box(clear) { LanguagePicker(app) }
+                                !settings.welcomed && app.store.lib.value.subs.isEmpty() -> Box(clear) { Welcome(app) }
                                 app.pip -> Box(Modifier.fillMaxSize().background(Color.Black)) {
                                     app.player.View(Modifier.fillMaxSize())
                                 }
                                 // a TV: its own big-screen layout and player
-                                tv -> TvApp(app)
+                                tv -> Box(clear) { TvApp(app) }
                                 // a phone or computer the household shares: "Who's watching?" when it opens
-                                !app.whoAsked && app.store.people.value.askOnOpen && app.store.people.value.names.size > 1 -> WhoIsWatching(app, app.store.people.value)
+                                !app.whoAsked && app.store.people.value.askOnOpen && app.store.people.value.names.size > 1 -> Box(clear) { WhoIsWatching(app, app.store.people.value) }
                                 app.fullscreen && app.current is Screen.Watch -> FullscreenWatch(app)
                                 else -> Shell(app)
                             }
@@ -214,8 +231,6 @@ fun App(app: AppState) {
                     if (!app.extra) LaunchedEffect(Unit) {
                         app.fillSubInfo()
                         app.sync.refreshSoon()
-                        app.whatsNewAfterUpdate()
-                        app.inviteToDiscordSoon()
                         // at start, and every hour for a window left open (Android also asks each time
                         // the app comes back to the front: MainActivity.onStart)
                         while (true) { app.checkForUpdates(); kotlinx.coroutines.delay(3_600_000) }
@@ -231,7 +246,6 @@ fun App(app: AppState) {
                     if (app.casting.picking) CastDialog(app)
                     app.whatsNew?.let { WhatsNewDialog(app, it) }
                     app.reminder?.let { ReminderDialog(app, it) }
-                    if (app.discord) DiscordDialog(app)
                     if (!app.extra) SmartDownloads(app)
                     if (!app.extra) SleepWatch(app)
                     app.offline.asking?.let { OfflineDialog(app, it) }
@@ -358,11 +372,43 @@ private fun Shell(app: AppState) {
         if (now is Screen.Shorts) app.playback.close()
     }
     val dens = LocalDensity.current
+    // a phone: the glass bars blur the page under them for real (Haze); the page is the source, the top bar,
+    // the tab bar and the mini players draw it blurred (ui/Glass.kt). Off with the glass switched off
+    val phoneGlass = compact && app.platform.touch && !app.platform.tv
+    val glassOn = NuvexLook.glass
+    val haze = remember { HazeState() }
+    val kids = app.store.settings.state.collectAsState().value.kids
+    // the pages that run under the bars, their lists padded by what covers them (LocalBarPadding): Home under
+    // both, Settings under the tab bar
+    val homeLike = cur == Screen.Home || cur == Screen.Recommended
+    val underTop = phoneGlass && homeLike
+    val underBottom = phoneGlass && (homeLike || ((cur == Screen.Settings || cur is Screen.SettingsPage) && !kids))
+    val line = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
     Box(Modifier.fillMaxSize().onSizeChanged { shellWidth = with(dens) { it.width.toDp() } }) {
+    CompositionLocalProvider(LocalHaze provides if (phoneGlass && glassOn) haze else null) {
     Scaffold(
-        topBar = { if (showTop) AnimatedVisibility(navShown || !autoHide, enter = expandVertically(), exit = shrinkVertically()) { TopBar(app, if (deskBar) deskMenu else if (railCollapsed) unfold else null, page = cur, depth = if (sheet) app.stack.count { it !is Screen.Watch } else app.stack.size, tabs = !railShown) } },
+        // the bar runs up behind the clock and the battery (edge to edge); only its logo and buttons keep
+        // clear of them. A phone: glass over the blurred page, a hairline under it
+        topBar = {
+            Column(
+                Modifier.fillMaxWidth().let {
+                    when {
+                        !phoneGlass -> it
+                        glassOn -> it.hazeEffect(haze, glassHazeStyle())
+                        else -> it.background(MaterialTheme.colorScheme.background)
+                    }
+                }.let { if (phoneGlass && showTop) it.drawBehind { drawRect(line, Offset(0f, size.height - 1f), androidx.compose.ui.geometry.Size(size.width, 1f)) } else it }
+                    .windowInsetsPadding(WindowInsets.statusBars),
+            ) {
+                if (showTop) AnimatedVisibility(navShown || !autoHide, enter = expandVertically(), exit = shrinkVertically()) { TopBar(app, if (deskBar) deskMenu else if (railCollapsed) unfold else null, page = cur, depth = if (sheet) app.stack.count { it !is Screen.Watch } else app.stack.size, tabs = !railShown) }
+            }
+        },
         bottomBar = {
-            Column {
+            // a phone: the page fades out under the floating bar and the navigation bar, instead of showing sharp around them
+            val fadeTo = MaterialTheme.colorScheme.background
+            Column(if (phoneGlass && underBottom) Modifier.drawBehind {
+                drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.45f to fadeTo.copy(alpha = 0.55f), 1f to fadeTo.copy(alpha = 0.92f)))
+            } else Modifier) {
                 // the mini player rises from the bottom edge and sinks back into it (phones, tablets, TVs;
                 // the desktop has a floating one with the picture, below)
                 AnimatedVisibility(
@@ -385,16 +431,26 @@ private fun Shell(app: AppState) {
                     Spacer(Modifier.windowInsetsBottomHeight(androidx.compose.foundation.layout.WindowInsets.navigationBars))
             }
         },
-        snackbarHost = { SnackbarHost(app.snackbar) },
+        // the app's messages float as glass banners
+        snackbarHost = { SnackbarHost(app.snackbar) { GlassSnackbar(it) } },
+        // the pages lie on the ambient lights (App's Surface), not on a flat colour
+        containerColor = Color.Transparent,
+        // the bars hold the system bars' room themselves (the status bar in the top bar, the navigation bar under the tabs)
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { pad ->
-        Row(Modifier.fillMaxSize().padding(pad).let { if (autoHide) it.nestedScroll(navScroll) else it }) {
+        val ld = LocalLayoutDirection.current
+        val barTop = pad.calculateTopPadding()
+        val barBottom = pad.calculateBottomPadding()
+        CompositionLocalProvider(LocalBarPadding provides PaddingValues(top = if (underTop) barTop else 0.dp, bottom = if (underBottom) barBottom else 0.dp)) {
+        Row(Modifier.fillMaxSize().padding(start = pad.calculateStartPadding(ld), end = pad.calculateEndPadding(ld),
+            top = if (underTop) 0.dp else barTop, bottom = if (underBottom) 0.dp else barBottom).let { if (autoHide) it.nestedScroll(navScroll) else it }) {
             // tablets: the side rail steps aside while watching, so the video gets the room
             if (guideShown) DeskGuide(app, cur, root, tabs(app, phone = false))
             else if (railShown) AnimatedVisibility(navShown || !autoHide, enter = expandHorizontally(), exit = shrinkHorizontally()) {
                 NavigationRail(
                     // with pages added it can be taller than the window: it scrolls
                     Modifier.verticalScroll(rememberScrollState()),
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = Color.Transparent,
                     header = {
                         if (deskBar && !showTop) IconButton(onClick = deskMenu) { Icon(Sym.Menu.fill, tr("Menu")) }
                         else if (!(deskBar && showTop)) IconButton(onClick = { app.store.settings.update { it.copy(railCollapsed = true) } }) {
@@ -441,7 +497,9 @@ private fun Shell(app: AppState) {
               if (railCollapsed && cur is Screen.Watch && !app.platform.touch && !showTop) {
                   IconButton(onClick = unfold, modifier = Modifier.padding(start = 4.dp).size(36.dp)) { Icon(Sym.Menu.fill, tr("Menu")) }
               }
-              Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { floatArea = it }) {
+              // a phone: the page is what the glass bars blur
+              // (with the ambient lights drawn in it, so the bars blur them too and cover the sharp page under them)
+              Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { floatArea = it }.let { if (phoneGlass && glassOn) it.ambientBackground().hazeSource(haze) else it }) {
                 NearbyAsk(app)
                 AutoSaveRunner(app)
                 // iPhone and iPad: a swipe in from the left edge goes back, the page following the finger (iOS's own gesture)
@@ -540,8 +598,10 @@ private fun Shell(app: AppState) {
               }
             }
         }
+        }
     }
     if (sheet && cur !is Screen.Shorts) WatchSheet(app, expanded = now is Screen.Watch, barPx = barPx)
+    }
     if (guideOver && deskBar) GuideOverlay(app, cur, root, tabs(app, phone = false)) { guideOver = false }
     }
 }
@@ -581,9 +641,13 @@ private fun PhoneBar(app: AppState, root: Screen?) {
     // Android: flat along the bottom, a shade lighter than the page, roomy, the open tab in a grey pill.
     // iPhone: Apple's tab bar as YouTube's iOS app has it, a hairline on top, smaller labels, no pill
     val apple = app.platform.name == "ios"
-    Column(Modifier.fillMaxWidth().background(if (apple) c.background.copy(alpha = 0.96f) else c.surfaceContainer).windowInsetsPadding(NavigationBarDefaults.windowInsets)) {
+    // NuvexTube (Android): a floating glass bar over the ambient lights, 22 dp corners
+    Column(Modifier.fillMaxWidth().let { if (apple) it.background(c.background.copy(alpha = 0.96f)) else it }.windowInsetsPadding(NavigationBarDefaults.windowInsets)) {
         if (apple) HorizontalDivider(thickness = 0.5.dp, color = c.outlineVariant.copy(alpha = 0.6f))
-        Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(if (apple) 50.dp else 60.dp)) {
+        Box(Modifier.fillMaxWidth().let {
+            if (apple) it.padding(horizontal = 4.dp)
+            else it.padding(start = 10.dp, end = 10.dp, bottom = 8.dp).glassBar(GlassFloatShape).padding(horizontal = 2.dp)
+        }.height(if (apple) 50.dp else 60.dp)) {
             // opening up slides the pages in from the right over the tabs; the back button slides them out again
             androidx.compose.animation.AnimatedContent(
                 targetState = sub != null,
@@ -706,23 +770,20 @@ private fun FullscreenWatch(app: AppState) {
 /** true when full screen can show the comments beside the video (a wide screen, a video with comments) */
 val LocalSideComments = compositionLocalOf { false }
 
-/** The TubeHaus mark (web/y/icon.svg): a teal house with an arched door and a play triangle in it */
+/** The NuvexTube mark: an N with a play triangle in it. [ink] is the N's colour (the triangle is always purple). */
 @Composable
-fun HouseMark(modifier: Modifier = Modifier) {
-    val house = remember { PathParser().parsePathString("M72 244 256 82l184 162h-42v184H114V244z").toPath() }
-    val door = remember { PathParser().parsePathString("M204 428V312a52 52 0 0 1 104 0v116z").toPath() }
-    val play = remember { PathParser().parsePathString("m226 286 58 26-58 26z").toPath() }
+fun LogoMark(modifier: Modifier = Modifier, ink: Color = MaterialTheme.colorScheme.onBackground) {
+    val n = remember { PathParser().parsePathString("M60.7,0.5 L159.7,0.0 L172.7,3.2 L180.7,7.0 L197.7,20.1 L267.7,79.3 L399.7,194.3 L400.6,193.5 L400.7,43.5 L402.5,31.5 L409.3,18.5 L420.7,8.0 L427.7,4.3 L434.7,2.1 L442.7,1.1 L513.7,1.0 L522.7,3.0 L531.7,7.1 L540.7,14.8 L547.1,23.5 L551.9,37.5 L552.8,51.5 L552.8,386.5 L552.1,401.5 L549.1,415.5 L542.0,431.5 L532.9,444.5 L524.7,452.7 L513.7,460.8 L501.7,466.9 L487.7,470.9 L477.7,472.2 L436.7,472.4 L384.7,472.1 L375.7,470.9 L366.7,468.0 L353.7,460.8 L252.5,385.5 L212.7,355.8 L208.3,351.5 L354.7,263.8 L358.9,258.5 L362.1,251.5 L363.2,243.5 L362.1,235.5 L358.0,227.5 L351.7,221.2 L187.7,112.2 L179.7,108.2 L172.7,107.1 L165.7,108.1 L160.7,110.0 L153.4,116.5 L150.3,121.5 L148.8,131.5 L148.9,427.5 L148.1,439.5 L145.0,448.5 L140.0,456.5 L134.7,461.8 L128.7,465.9 L119.7,469.9 L111.7,470.9 L46.7,470.9 L34.7,467.7 L24.7,462.6 L12.5,451.5 L6.4,442.5 L1.3,428.5 L0.0,406.5 L0.5,64.5 L3.3,52.5 L8.4,39.5 L13.2,31.5 L21.6,21.5 L28.7,15.1 L37.7,9.0 L50.7,3.0 Z").toPath() }
+    val play = remember { PathParser().parsePathString("M186.2,148.5 L196.7,148.5 L205.7,153.5 L246.4,181.5 L288.7,208.3 L325.2,234.5 L327.4,240.5 L327.8,246.5 L326.1,251.5 L322.4,255.5 L273.7,285.5 L197.7,330.1 L191.7,331.7 L187.7,331.3 L182.7,329.0 L178.5,324.5 L177.0,318.5 L176.7,298.5 L177.1,164.5 L178.2,156.5 L179.9,153.5 Z").toPath() }
     Canvas(modifier) {
-        // the house spans x 72..440, y 82..428 of the 512 grid
-        val s = minOf(size.width / 368f, size.height / 346f)
+        // the mark spans 552.8 x 472.4 units
+        val s = minOf(size.width / 552.8f, size.height / 472.4f)
         withTransform({
-            translate((size.width - 368f * s) / 2f, (size.height - 346f * s) / 2f)
+            translate((size.width - 552.8f * s) / 2f, (size.height - 472.4f * s) / 2f)
             scale(s, s, pivot = Offset.Zero)
-            translate(-72f, -82f)
         }) {
-            drawPath(house, Color(0xFF2DD4BF))
-            drawPath(door, Color(0xFF14283F))
-            drawPath(play, Color.White)
+            drawPath(n, ink)
+            drawPath(play, Brush.verticalGradient(listOf(Color(0xFFC241F0), Color(0xFF5B1FF7)), startY = 148.5f, endY = 331.7f))
         }
     }
 }
@@ -731,14 +792,14 @@ fun HouseMark(modifier: Modifier = Modifier) {
 private var introDone = false
 
 /**
- * The opening, like a film studio's: the house drops in big in the middle with a glow behind it, then
+ * The opening, like a film studio's: the mark drops in big in the middle with a glow behind it, then
  * moves aside as the name slides out from behind it letter by letter, holds a beat, and the whole mark
  * rushes toward you and fades into the page (already loading underneath). About a second and a half.
  */
 @Composable
 private fun OpeningIntro(app: AppState) {
     if (introDone) return
-    val word = "TubeHaus"
+    val word = "NuvexTube"
     val mark = remember { Animatable(0f) }
     val slide = remember { Animatable(0f) }
     val letters = remember { List(word.length) { Animatable(0f) } }
@@ -754,7 +815,7 @@ private fun OpeningIntro(app: AppState) {
         } else {
             launch { glow.animateTo(1f, tween(700, easing = Motion.out)) }
             mark.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 260f))
-            // the house steps aside while the letters come out from behind it, one after another
+            // the mark steps aside while the letters come out from behind it, one after another
             launch { slide.animateTo(1f, tween(520, easing = Motion.emphasizedIn)) }
             letters.forEachIndexed { i, a ->
                 launch { delay(i * 45L); a.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 420f)) }
@@ -767,7 +828,7 @@ private fun OpeningIntro(app: AppState) {
     }
     if (gone) return
     val c = MaterialTheme.colorScheme
-    val accent = Color(0xFF2FD3B8)
+    val accent = Color(0xFF7A2CF8)
     Box(
         Modifier.fillMaxSize().graphicsLayer { alpha = (1f - zoom.value * 1.25f).coerceIn(0f, 1f) }.background(c.background)
             // nothing under it takes a tap while it shows
@@ -779,14 +840,14 @@ private fun OpeningIntro(app: AppState) {
             .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.35f), Color.Transparent))))
         Row(
             Modifier.graphicsLayer {
-                // centred on the house alone at first, on the whole name once it is out; then the rush forward
+                // centred on the mark alone at first, on the whole name once it is out; then the rush forward
                 translationX = (1f - slide.value) * wordW / 2
                 val k = 1f + 5f * zoom.value * zoom.value
                 scaleX = k; scaleY = k
             },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            HouseMark(Modifier.zIndex(1f).size(width = 64.dp, height = 54.dp).graphicsLayer {
+            LogoMark(Modifier.zIndex(1f).size(width = 64.dp, height = 54.dp).graphicsLayer {
                 val k = 2.2f - 1.2f * mark.value; scaleX = k; scaleY = k; alpha = mark.value.coerceIn(0f, 1f)
             })
             Row(Modifier.padding(start = 12.dp).onSizeChanged { wordW = it.width.toFloat() }) {
@@ -794,7 +855,7 @@ private fun OpeningIntro(app: AppState) {
                     val a = letters[i]
                     Text(ch.toString(), Modifier.graphicsLayer {
                         alpha = a.value.coerceIn(0f, 1f)
-                        // each letter slides out from the house's side
+                        // each letter slides out from the mark's side
                         translationX = -(i + 1) * 18.dp.toPx() * (1f - a.value)
                     }, fontWeight = FontWeight.ExtraBold, fontSize = 40.sp, letterSpacing = (-1.4).sp, color = c.onBackground)
                 }
@@ -806,14 +867,14 @@ private fun OpeningIntro(app: AppState) {
 @Composable
 fun Logo(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        // the computer: the house on its dark rounded square, as the app's icon in the taskbar and on the .exe
+        // the computer: the mark on its dark rounded square, as the app's icon in the taskbar and on the .exe
         val p = LocalPlatform.current
-        if (!p.touch && !p.tv) Box(Modifier.size(28.dp).clip(RoundedCornerShape(6.5.dp)).background(Color(0xFF14283F)), contentAlignment = Alignment.Center) {
-            HouseMark(Modifier.fillMaxSize().padding(4.dp))
+        if (!p.touch && !p.tv) Box(Modifier.size(28.dp).clip(RoundedCornerShape(6.5.dp)).background(Color(0xFF0A0B10)), contentAlignment = Alignment.Center) {
+            LogoMark(Modifier.fillMaxSize().padding(4.dp), ink = Color.White)
         }
-        else HouseMark(Modifier.size(width = 26.dp, height = 22.dp))
+        else LogoMark(Modifier.size(width = 26.dp, height = 22.dp))
         Spacer(Modifier.width(6.dp))
-        Text("TubeHaus", fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, letterSpacing = (-0.6).sp)
+        Text("NuvexTube", fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, letterSpacing = (-0.6).sp)
     }
 }
 
@@ -866,7 +927,7 @@ private fun UpdateDialog(app: AppState, r: app.tubehaus.engine.Remote.Release) {
     LaunchedEffect(Unit) { repeat(5) { delay(120); if (runCatching { first.requestFocus() }.isSuccess) return@LaunchedEffect } }
     AlertDialog(
         onDismissRequest = { if (got == null) app.update = null },
-        title = { Text(tr("TubeHaus {v} is out").replace("{v}", r.version)) },
+        title = { Text(tr("NuvexTube {v} is out").replace("{v}", r.version)) },
         text = {
             Column {
                 Text(tr("You have {v}.").replace("{v}", VERSION) + " " + tr(r.download?.let { "Download it and install it over this one; your library stays." } ?: "Pick the file for your system on the release page."))
@@ -943,25 +1004,6 @@ private fun FloatingPlayer(app: AppState, move: (Offset, IntSize) -> Unit) {
     }
 }
 
-/** the TubeHaus Discord server (Settings → About has it too) */
-const val DISCORD = "https://discord.gg/GX88xUZMgm"
-
-/** Once ever: an invitation to the Discord server */
-@Composable
-private fun DiscordDialog(app: AppState) {
-    val done = { app.discord = false; app.store.settings.update { it.copy(discordAsked = true) } }
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { repeat(5) { delay(120); if (runCatching { first.requestFocus() }.isSuccess) return@LaunchedEffect } }
-    AlertDialog(
-        onDismissRequest = done,
-        icon = { Icon(Sym.Comment.outline, null) },
-        title = { Text(tr("Join us on Discord")) },
-        text = { Text(tr("TubeHaus has a Discord server: ask for help, report a bug, suggest a feature and hear about new versions first. It's still small, so what you say there shapes the app.")) },
-        confirmButton = { TextButton(onClick = { done(); app.platform.openExternal(DISCORD) }) { Text(tr("Join")) } },
-        dismissButton = { TextButton(onClick = done, modifier = Modifier.focusRequester(first)) { Text(tr("No thanks")) } },
-    )
-}
-
 /** Settings → Wellbeing: time for a break, or today's amount reached */
 @Composable
 private fun ReminderDialog(app: AppState, msg: String) {
@@ -1019,11 +1061,9 @@ private fun MiniPlayer(app: AppState) {
                 },
             )
         }
-        // a card floating over the tabs, as the video's mini player; a song's in its cover's colour
-        .padding(start = 8.dp, end = 8.dp, bottom = 6.dp)
-        .shadow(6.dp, RoundedCornerShape(14.dp))
-        .clip(RoundedCornerShape(14.dp))
-        .background(if (song != null) tone else MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        // a glass card floating over the tabs, as the video's mini player; a song's in its cover's colour
+        .padding(start = 10.dp, end = 10.dp, bottom = 6.dp)
+        .let { if (song != null) it.shadow(6.dp, GlassFloatShape).clip(GlassFloatShape).background(tone) else it.glassBar(GlassFloatShape, glassDialogFill) }) {
       CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides (if (song != null) Color.White else androidx.compose.material3.LocalContentColor.current)) {
         Row(
             Modifier.fillMaxWidth().tvClickable(RoundedCornerShape(0.dp)) { if (song != null) app.go(Screen.NowPlaying) else app.go(Screen.Watch(v.id)) }.padding(end = 4.dp),

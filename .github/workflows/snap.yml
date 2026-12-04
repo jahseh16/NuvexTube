@@ -1,4 +1,4 @@
-# TubeHaus as a snap (packaging/snap) for the Ubuntu App Center, x86-64 and ARM64.
+# NuvexTube as a snap (packaging/snap) for the Ubuntu App Center, x86-64 and ARM64.
 # Each build is installed on the runner and libmpv's libraries are checked inside the snap.
 # Releases: the .snap files are attached, and sent to the Snap Store when the repository has the
 # SNAPCRAFT_STORE_CREDENTIALS secret (from `snapcraft export-login`).
@@ -46,12 +46,12 @@ jobs:
       - name: Install it and check libmpv inside
         run: |
           sudo snap install --dangerous "${{ steps.build.outputs.snap }}"
-          snap info --verbose tubehaus | head -5 || true
-          root=/snap/tubehaus/current
+          snap info --verbose nuvextube | head -5 || true
+          root=/snap/nuvextube/current
           lib=$(find $root/usr/lib -name 'libmpv.so.2*' | head -1)
           echo "libmpv: $lib"
           test -n "$lib"
-          test -x $root/tubehaus/bin/TubeHaus
+          test -x $root/nuvextube/bin/NuvexTube
           # the snap's own libraries, the gnome extension's and the graphics ones (EGL, VA-API, VDPAU):
           # the extension takes those out of the snap because mesa-2404 provides them at run time,
           # so it is installed here as it is on a desktop. Nothing libmpv needs may be missing.
@@ -68,8 +68,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ver=${GITHUB_REF_NAME#app-v}
-          cp "${{ steps.build.outputs.snap }}" "TubeHaus-$ver-linux-${{ matrix.arch }}.snap"
-          gh release upload "$GITHUB_REF_NAME" "TubeHaus-$ver-linux-${{ matrix.arch }}.snap" --clobber --repo "$GITHUB_REPOSITORY"
+          cp "${{ steps.build.outputs.snap }}" "NuvexTube-$ver-linux-${{ matrix.arch }}.snap"
+          gh release upload "$GITHUB_REF_NAME" "NuvexTube-$ver-linux-${{ matrix.arch }}.snap" --clobber --repo "$GITHUB_REPOSITORY"
       - name: Send to the Snap Store
         if: startsWith(github.ref, 'refs/tags/app-v') && env.SNAPCRAFT_STORE_CREDENTIALS != ''
         uses: snapcore/action-publish@v1

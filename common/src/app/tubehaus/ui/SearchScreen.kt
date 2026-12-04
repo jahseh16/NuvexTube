@@ -47,7 +47,6 @@ import app.tubehaus.engine.SearchOptions
 import app.tubehaus.engine.SearchRefine
 import app.tubehaus.engine.Sys
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.FlowRow
@@ -190,7 +189,7 @@ fun SearchScreen(app: AppState, initial: String) {
         }
         // kept as it scrolls, not only when the page goes: when opening a result rebuilds this page in the same frame
         // (a phone's watch sheet coming up), the new page reads the memo before the old one is gone, and the
-        // results loaded again from the top (KK, Discord)
+        // results loaded again from the top
         val keep by androidx.compose.runtime.rememberUpdatedState(Triple(query, filter, refine))
         fun memo() { val (q, f, r) = keep; app.lastSearch = SearchMemo(q, f, r, pager, gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset) }
         LaunchedEffect(pager) {

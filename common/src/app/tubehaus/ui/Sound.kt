@@ -103,7 +103,7 @@ fun SoundDialog(app: AppState, close: () -> Unit) {
     val can = app.platform.player.canSound
     val gains = eqGains(s)
     val preset = presetOf(gains)
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = close,
         title = { androidx.compose.material3.Text(tr("Sound")) },
         text = {

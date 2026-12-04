@@ -13,13 +13,14 @@ import kotlin.concurrent.thread
 /**
  * Linux without a libmpv of its own: the app's release has libmpv and the libraries it needs as
  * libmpv-linux-<arch>.tar.gz (packaging/linux/bundle-mpv.sh), checked against the release's
- * SHA256SUMS-desktop.txt and unpacked once into ~/.local/share/TubeHaus/libmpv. The system's libmpv,
+ * SHA256SUMS-desktop.txt and unpacked once into ~/.local/share/NuvexTube/libmpv. The system's libmpv,
  * when there is one, always comes first (LibMpv.load).
  */
 object MpvDownload {
-    private const val BASE = "https://github.com/biolend83/tubehaus/releases/latest/download/"
+    /** NuvexTube has no libmpv download feed: Linux uses the system's libmpv (the message says how to install it) */
+    private const val BASE = "https://www.codebuds.site/downloads/"
 
-    val possible: Boolean get() = System.getProperty("os.name").startsWith("Linux") && arch != null
+    val possible: Boolean get() = false && System.getProperty("os.name").startsWith("Linux") && arch != null
     private val arch: String? get() = when (System.getProperty("os.arch")) {
         "amd64", "x86_64" -> "x64"
         "aarch64", "arm64" -> "arm64"
@@ -27,7 +28,7 @@ object MpvDownload {
     }
     private val dir: File by lazy {
         val data = System.getenv("XDG_DATA_HOME")?.takeIf { it.startsWith("/") } ?: (System.getProperty("user.home") + "/.local/share")
-        File(data, "TubeHaus/libmpv")
+        File(data, "NuvexTube/libmpv")
     }
     /** the downloaded libmpv, when it is there */
     val lib: File? get() = File(dir, "libmpv.so.2").takeIf { possible && it.isFile }
@@ -57,7 +58,7 @@ object MpvDownload {
             val c = URI(u).toURL().openConnection() as HttpURLConnection
             c.instanceFollowRedirects = false
             c.connectTimeout = 15_000; c.readTimeout = 30_000
-            c.setRequestProperty("User-Agent", "TubeHaus")
+            c.setRequestProperty("User-Agent", "NuvexTube")
             val code = c.responseCode
             if (code in 300..399) { u = URI(u).resolve(c.getHeaderField("Location")).toString(); c.disconnect(); return@repeat }
             if (code != 200) error("HTTP $code")

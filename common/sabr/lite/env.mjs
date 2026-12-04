@@ -1,4 +1,4 @@
-// TubeHaus SABR without a browser: a page-like world for ../page-src.mjs inside QuickJS (the app's JsSabr).
+// NuvexTube SABR without a browser: a page-like world for ../page-src.mjs inside QuickJS (the app's JsSabr).
 // jsdom stands in for the document BotGuard looks at; fetch goes to the host: __fetch(json, body) for the head and
 // __read(id) for each piece of the body (the app, quickjs-kt), or __fetch(id, json) with __thFetchHead/Data/End
 // called back (a host that pushes, as the test in test.mjs does).

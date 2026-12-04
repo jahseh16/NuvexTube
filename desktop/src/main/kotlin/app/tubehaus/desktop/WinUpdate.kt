@@ -1,6 +1,6 @@
 // Windows: a new version installed from inside the app, like on Android. The .msi is downloaded with a
 // progress bar, Windows Installer replaces the app with only its own small progress window (no wizard),
-// and TubeHaus opens again. The library and settings are in %APPDATA%, which an update never touches.
+// and NuvexTube opens again. The library and settings are in %APPDATA%, which an update never touches.
 package app.tubehaus.desktop
 
 import java.io.File
@@ -19,12 +19,12 @@ object WinUpdate {
         if (!supported || !url.endsWith(".msi")) return false
         Thread {
             val ok = runCatching {
-                val dir = File(System.getenv("TEMP") ?: System.getProperty("java.io.tmpdir"), "TubeHaus-update").apply {
+                val dir = File(System.getenv("TEMP") ?: System.getProperty("java.io.tmpdir"), "NuvexTube-update").apply {
                     mkdirs(); listFiles()?.forEach { it.delete() }
                 }
-                val msi = File(dir, "TubeHaus.msi")
+                val msi = File(dir, "NuvexTube.msi")
                 val http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(20)).build()
-                val r = http.send(HttpRequest.newBuilder(URI(url)).header("User-Agent", "TubeHaus").build(), HttpResponse.BodyHandlers.ofInputStream())
+                val r = http.send(HttpRequest.newBuilder(URI(url)).header("User-Agent", "NuvexTube").build(), HttpResponse.BodyHandlers.ofInputStream())
                 require(r.statusCode() == 200) { "HTTP ${r.statusCode()}" }
                 val total = r.headers().firstValueAsLong("Content-Length").orElse(-1)
                 r.body().use { inp ->
@@ -45,7 +45,7 @@ object WinUpdate {
                 progress(1f)
                 // after this app has quit: install with only Windows' progress bar, then open the new version
                 val exe = ProcessHandle.current().info().command().orElse("")
-                val again = if (exe.endsWith("TubeHaus.exe", ignoreCase = true)) " & start \"\" \"$exe\"" else ""
+                val again = if (exe.endsWith("NuvexTube.exe", ignoreCase = true)) " & start \"\" \"$exe\"" else ""
                 ProcessBuilder("cmd", "/c", "timeout /t 2 /nobreak >nul & msiexec /i \"${msi.absolutePath}\" /passive /norestart$again")
                     .redirectErrorStream(true).start()
             }.isSuccess

@@ -114,7 +114,7 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         if (params?.isRecent == true) return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_NOT_SUPPORTED))
         L.lang = app.store.settings.value.lang.ifEmpty { "en" }
         val extras = Bundle().apply { putBoolean("android.media.browse.SEARCH_SUPPORTED", true) }
-        return Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "TubeHaus"), LibraryParams.Builder().setExtras(extras).build()))
+        return Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "NuvexTube"), LibraryParams.Builder().setExtras(extras).build()))
     }
 
     override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> {
@@ -163,7 +163,7 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         return found
     }
 
-    /** "Hey Google, play … on TubeHaus": the search's first video plays, the rest come after it; nothing said plays Home */
+    /** "Hey Google, play … on NuvexTube": the search's first video plays, the rest come after it; nothing said plays Home */
     override fun onAddMediaItems(session: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: List<MediaItem>): ListenableFuture<List<MediaItem>> {
         val q = mediaItems.firstOrNull()?.requestMetadata?.searchQuery ?: return Futures.immediateFuture(mediaItems)
         return future {

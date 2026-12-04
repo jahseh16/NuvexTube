@@ -4,6 +4,7 @@ import app.tubehaus.engine.Net
 import app.tubehaus.data.Store
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.vector.ImageVector
 import app.tubehaus.engine.SponsorBlock
 import app.tubehaus.engine.Sys
 import androidx.compose.ui.draw.alpha
@@ -20,8 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -102,6 +101,7 @@ const val VERSION = "2.6.0"
 private class Cat(val key: String, val icon: Symbol, val title: String, val sub: String)
 
 private fun cats(app: AppState) = listOfNotNull(
+    Cat("glass", Sym.BrightnessMedium, "Appearance & Glass", "Glass effect, accent colour, ambient lights"),
     Cat("display", Sym.Palette, "Display & theme", "Theme, text size, tabs"),
     Cat("language", Sym.Language, "Language & region", "The app's language, the region of videos"),
     Cat("player", Sym.PlayCircle, "Player & playback", "Speed, autoplay, captions, background play"),
@@ -111,23 +111,23 @@ private fun cats(app: AppState) = listOfNotNull(
     Cat("home", Sym.Home, "Home page", "Continue watching, Shorts, your interests, its rows"),
     Cat("integrations", Sym.Extension, "Integrations", "SponsorBlock, DeArrow, dislikes"),
     Cat("wellbeing", Sym.Wellbeing, "Wellbeing", "Watch time and break reminders"),
-    Cat("data", Sym.Database, "Your data", "History, import and export, TubeHaus server"),
-    // the computer's own: only where TubeHaus has a tray icon (Windows)
+    Cat("data", Sym.Database, "Your data", "History, import and export, NuvexTube server"),
+    // the computer's own: only where NuvexTube has a tray icon (Windows)
     if (app.platform.hasTray) Cat("system", Sym.Tune, "System", if (app.platform.canAutostart) "Start with Windows, the tray, new video notifications" else "The tray, new video notifications")
     else if (app.platform.canStayOnTop) Cat("system", Sym.Tune, "System", "Always on top") else null,
-    Cat("about", Sym.Info, "About", "Version, updates, source code"),
+    Cat("about", Sym.Info, "About", "Developer, version, updates"),
 )
 
 fun catTitleOf(key: String) = catTitle(key)
 
 private fun catIcon(key: String): Symbol = when (key) {
-    "display" -> Sym.Palette; "language" -> Sym.Language; "player" -> Sym.PlayCircle; "quality" -> Sym.HighQuality
+    "glass" -> Sym.BrightnessMedium; "display" -> Sym.Palette; "language" -> Sym.Language; "player" -> Sym.PlayCircle; "quality" -> Sym.HighQuality
     "music" -> Sym.Music; "focus" -> Sym.Feed; "integrations" -> Sym.Extension; "wellbeing" -> Sym.Wellbeing
     "data" -> Sym.Database; "home" -> Sym.Home; "system" -> Sym.Tune; else -> Sym.Info
 }
 
 private fun catTitle(key: String): String = when (key) {
-    "display" -> tr("Display & theme"); "language" -> tr("Language & region"); "player" -> tr("Player & playback")
+    "glass" -> tr("Appearance & Glass"); "display" -> tr("Display & theme"); "language" -> tr("Language & region"); "player" -> tr("Player & playback")
     "quality" -> tr("Quality"); "music" -> tr("Music"); "focus" -> tr("Feeds & focus"); "home" -> tr("Home page"); "integrations" -> tr("Integrations")
     "wellbeing" -> tr("Wellbeing"); "data" -> tr("Your data"); "system" -> tr("System"); "about" -> tr("About"); else -> tr("Settings")
 }
@@ -252,7 +252,7 @@ private fun NavPills(all: List<Cat>, at: String, go: (String) -> Unit) {
     val xs = remember { HashMap<String, Int>() }
     LaunchedEffect(at) { xs[at]?.let { row.animateScrollTo((it - 48).coerceAtLeast(0)) } }
     Row(
-        Modifier.fillMaxWidth().height(52.dp).background(MaterialTheme.colorScheme.background).horizontalScroll(row).padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth().height(52.dp).background(MaterialTheme.colorScheme.background.copy(alpha = 0.9f)).horizontalScroll(row).padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         for (k in all) Box(Modifier.onPlaced { xs[k.key] = it.positionInParent().x.toInt() }) {
@@ -283,7 +283,7 @@ private fun NavButton(k: Cat, on: Boolean, pill: Boolean, onClick: () -> Unit) {
 private fun CatCard(icon: Symbol, title: String, sub: String, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceContainer)
+        Modifier.fillMaxWidth().nuvexGlass(GlassCardShape)
             .tvClickable(RoundedCornerShape(16.dp), onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -314,17 +314,24 @@ private class Rows(val scope: LazyListScope, val cat: String?, val q: String, va
     private class Card { var size = 0 }
     private var card = Card()
     private var afterHead = false
+    /** keys made so far: each row's own, stable while the list changes (a search, a switch that adds rows) */
+    private val keys = HashMap<String, Int>()
     init { starts?.clear() }
-    private fun add(content: @Composable () -> Unit) {
+    private fun key(base: String): String {
+        val k = keys[base] ?: 0
+        keys[base] = k + 1
+        return if (k == 0) base else "$base#$k"
+    }
+    private fun add(id: String, content: @Composable () -> Unit) {
         val k = card; val i = k.size++
         afterHead = false
         n++
-        scope.item { Piece(tv, i == 0, i == k.size - 1, content) }
+        scope.item(key = id, contentType = "row") { Piece(tv, i == 0, i == k.size - 1, content) }
     }
     /** a title above a group (Material 3's segmented lists): outside the cards, and the rows after it a group of their own */
-    private fun head(content: @Composable () -> Unit) {
+    private fun head(id: String, content: @Composable () -> Unit) {
         n++
-        scope.item { content() }
+        scope.item(key = key(id), contentType = "head") { content() }
         card = Card(); afterHead = true
     }
     /** every category shown (the settings page, or a search): each starts with its name */
@@ -332,19 +339,19 @@ private class Rows(val scope: LazyListScope, val cat: String?, val q: String, va
         if (cat != null || c == lastCat) return
         lastCat = c; card = Card(); starts?.put(c, n)
         val t = catTitle(c)
-        if (tv) head { Group(t) } else { val ic = catIcon(c); head { CatHead(ic, t) } }
+        if (tv) head("cat:$c") { Group(t) } else { val ic = catIcon(c); head("cat:$c") { CatHead(ic, t) } }
     }
     fun group(c: String, title: String) {
         if (q.isNotEmpty() || (cat != null && c != cat)) return
         enter(c)
-        head { Group(title) }
+        head("group:$c:$title") { Group(title) }
     }
     fun row(c: String, words: String, content: @Composable () -> Unit) {
         val show = if (q.isEmpty()) cat == null || c == cat else q.split(' ').filter { it.isNotBlank() }.all { words.contains(it, ignoreCase = true) }
         if (!show) return
         count++
         enter(c)
-        add(content)
+        add(key("row:$c:$words"), content)
     }
 }
 
@@ -386,9 +393,19 @@ private fun SettingsRows(
     val compact = LocalCompact.current
     // read once per page, for the sound output row
     val devices = remember { if (app.platform.player.hasVolume) app.platform.player.audioDevices() else emptyList() }
-    LazyColumn(modifier, state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
+    // a phone: the list runs under the glass tab bar, its last row clear of it (barPadding)
+    LazyColumn(modifier, state = list, contentPadding = barPadding(bottom = 24.dp)) {
         head()
         val r = Rows(this, cat, q, app.platform.tv, top, starts)
+        // ------------------------------------------------------------------ appearance & glass (ui/Glass.kt)
+        r.row("glass", tr("Glass effect / global blur") + " glass blur cristal transparent") {
+            Toggle(tr("Glass effect / global blur"), tr("Translucent glass cards, bars and dialogs over the ambient lights. Off: solid dark cards"), s.glass) { b ->
+                set { it.copy(glass = b) }
+            }
+        }
+        r.row("glass", tr("Accent colour") + " accent color colour palette lights ambient") {
+            AccentPalette(s.accentColor, s.glass) { c -> set { it.copy(accentColor = c) } }
+        }
         // ------------------------------------------------------------------ display
         run {
             val themes = listOf("0" to tr("Follow the system"), "1" to tr("Light"), "2" to tr("Dark"), "3" to tr("Black (AMOLED)")) +
@@ -399,7 +416,7 @@ private fun SettingsRows(
                 Seg(tr("When it's dark"), "${s.nightTheme}", listOf("2" to tr("Dark"), "3" to tr("Black (AMOLED)"))) { c -> set { it.copy(nightTheme = c.toInt()) } }
             }
             if (!app.platform.tv) r.row("display", tr("Design") + " look style layout cards") {
-                Seg(tr("Design"), "${when (s.look) { 0 -> 0; 4 -> 4; else -> 3 }}", listOf("3" to tr("TubeHaus 1.5"), "0" to tr("Classic"), "4" to "YouTube")) { c -> set { it.copy(look = c.toInt()) } }
+                Seg(tr("Design"), "${when (s.look) { 0 -> 0; 4 -> 4; else -> 3 }}", listOf("3" to tr("NuvexTube 1.5"), "0" to tr("Classic"), "4" to "YouTube")) { c -> set { it.copy(look = c.toInt()) } }
             }
             val sizes = listOf(1f to tr("Normal"), 1.15f to tr("Large"), 1.3f to tr("Larger"), 1.5f to tr("Largest"))
             r.row("display", tr("Text size") + " font") {
@@ -437,7 +454,7 @@ private fun SettingsRows(
             }
         }
         r.row("display", tr("Logo in the top bar") + " logo") {
-            Toggle(tr("Logo in the top bar"), tr("The TubeHaus name and house at the top"), !s.hideLogo) { b -> set { it.copy(hideLogo = !b) } }
+            Toggle(tr("Logo in the top bar"), tr("The NuvexTube name and logo at the top"), !s.hideLogo) { b -> set { it.copy(hideLogo = !b) } }
         }
         // ------------------------------------------------------------------ language
         r.row("language", tr("Language") + " language") { Choice(tr("Language"), LANGS.firstOrNull { it.first == s.lang }?.second ?: "English", LANGS) { c -> set { it.copy(lang = c) } } }
@@ -505,7 +522,7 @@ private fun SettingsRows(
             Toggle(tr("Video at a glance"), tr("A summary, key moments and chapters made on this device from the captions"), s.smart) { b -> set { it.copy(smart = b) } }
         }
         if (app.near.available) r.row("player", tr("Nearby devices") + " remote tv handoff wifi cast") {
-            Toggle(tr("Nearby devices"), tr("Find TubeHaus on your other devices on this Wi-Fi: carry on watching, send videos, use this as a remote"), s.nearby) { b -> set { it.copy(nearby = b) } }
+            Toggle(tr("Nearby devices"), tr("Find NuvexTube on your other devices on this Wi-Fi: carry on watching, send videos, use this as a remote"), s.nearby) { b -> set { it.copy(nearby = b) } }
         }
         if (app.near.available && s.nearby) r.row("player", tr("Sync library") + " nearby devices wifi qr sync another device") {
             SItem(tr("Sync library"), tr("With another device on this Wi-Fi: both get everything either has, without a server")) { dialog = "libsync" }
@@ -523,7 +540,7 @@ private fun SettingsRows(
             Toggle(tr("Background play"), tr("Keep playing with the screen off or in another app"), s.backgroundPlay) { b -> set { it.copy(backgroundPlay = b) } }
         }
         if (android && !app.platform.tv) r.row("player", tr("Keep playing after swiping the app away") + " background recent close") {
-            Toggle(tr("Keep playing after swiping the app away"), tr("Off: swiping TubeHaus away from recent apps stops the video and closes it"), s.playAfterSwipe) { b -> set { it.copy(playAfterSwipe = b) } }
+            Toggle(tr("Keep playing after swiping the app away"), tr("Off: swiping NuvexTube away from recent apps stops the video and closes it"), s.playAfterSwipe) { b -> set { it.copy(playAfterSwipe = b) } }
         }
         r.row("player", tr("Read further ahead") + " buffer") {
             Toggle(tr("Read further ahead"), tr("About 20 minutes of the video instead of 5, for fewer stops on a fast connection. Uses more memory") +
@@ -555,7 +572,7 @@ private fun SettingsRows(
                 Toggle(tr("Speed button"), tr("The speed: the mouse wheel over it changes it by 0.1x, a click puts it back to 1x"), s.btnSpeed) { b -> set { it.copy(btnSpeed = b) } }
             }
             if (pl.canScreenshot) r.row("player", tr("Screenshot button") + " screenshot capture picture frame button") {
-                Toggle(tr("Screenshot button"), tr(if (touch) "Saves the frame showing now in your gallery and copies it" else "Saves the frame showing now in Pictures › TubeHaus and copies it"), s.btnShot) { b -> set { it.copy(btnShot = b) } }
+                Toggle(tr("Screenshot button"), tr(if (touch) "Saves the frame showing now in your gallery and copies it" else "Saves the frame showing now in Pictures › NuvexTube and copies it"), s.btnShot) { b -> set { it.copy(btnShot = b) } }
             }
             if (pl.canPicture) r.row("player", tr("Picture button") + " filter brightness contrast saturation sharpness color button") {
                 Toggle(tr("Picture button"), tr("Brightness, contrast, colour and sharpness of the video"), s.btnPicture) { b -> set { it.copy(btnPicture = b) } }
@@ -614,7 +631,7 @@ private fun SettingsRows(
         r.row("focus", tr("Group feeds: last 30 days")) { Toggle(tr("Group feeds: last 30 days"), tr("A subscription group shows the last 30 days instead of 7"), s.groupDays >= 30) { b -> set { it.copy(groupDays = if (b) 30 else 7) } } }
         // a phone or tablet: by the bell, as there is no System section (no tray)
         if (app.platform.notifiesUploads) r.row("focus", tr("New video notifications") + " notification upload subscriptions alert") {
-            Toggle(tr("New video notifications"), tr("A notification when a channel you follow uploads, also while TubeHaus is closed"), s.uploadAlerts) { b -> set { it.copy(uploadAlerts = b) } }
+            Toggle(tr("New video notifications"), tr("A notification when a channel you follow uploads, also while NuvexTube is closed"), s.uploadAlerts) { b -> set { it.copy(uploadAlerts = b) } }
         }
         r.row("focus", tr("Hide the notification bell")) { Toggle(tr("Hide the notification bell"), tr("No count of new videos at the top"), s.bellOff) { b -> set { it.copy(bellOff = b) } } }
         r.row("focus", tr("Turn off the subscription feed")) { Toggle(tr("Turn off the subscription feed"), tr("Subscriptions shows your channels, not their new videos"), s.subsFeedOff) { b -> set { it.copy(subsFeedOff = b) } } }
@@ -641,7 +658,7 @@ private fun SettingsRows(
         }
         // ------------------------------------------------------------------ home page: what Home shows (Home2.kt HOME_PARTS)
         r.row("home", tr("Continue watching on Home") + " resume continue left off") {
-            Toggle(tr("Continue watching on Home"), tr("Home starts with the video you stopped in the middle, even after TubeHaus was closed"), s.continueHome) { b -> set { it.copy(continueHome = b, resumeHidden = "") } }
+            Toggle(tr("Continue watching on Home"), tr("Home starts with the video you stopped in the middle, even after NuvexTube was closed"), s.continueHome) { b -> set { it.copy(continueHome = b, resumeHidden = "") } }
         }
         for ((k, label) in HOME_PARTS) {
             // the greeting is only on phones and tablets; a TV's Home has only the subscriptions' and the topics' rows (TvBrowse.kt)
@@ -655,8 +672,8 @@ private fun SettingsRows(
         }
         // ------------------------------------------------------------------ integrations
         r.group("integrations", "SponsorBlock")
-        if (app.platform.linkSettings) r.row("integrations", tr("Open YouTube links in TubeHaus") + " links youtube open") {
-            SItem(tr("Open YouTube links in TubeHaus"), tr("Android asks for this once: under \"Open by default\", turn on the YouTube addresses")) { app.platform.openLinkSettings() }
+        if (app.platform.linkSettings) r.row("integrations", tr("Open YouTube links in NuvexTube") + " links youtube open") {
+            SItem(tr("Open YouTube links in NuvexTube"), tr("Android asks for this once: under \"Open by default\", turn on the YouTube addresses")) { app.platform.openLinkSettings() }
         }
         r.row("integrations", "SponsorBlock sponsor skip") {
             Column {
@@ -711,35 +728,36 @@ private fun SettingsRows(
         }
         // ------------------------------------------------------------------ data
         r.row("data", tr("Pause watch history") + " history") { Toggle(tr("Pause watch history"), tr("Videos you watch aren't added to history and don't shape recommendations"), s.historyOff) { b -> set { it.copy(historyOff = b) } } }
-        r.row("data", tr("Don't learn from what I watch")) { Toggle(tr("Don't learn from what I watch"), tr("History stays, but nothing goes into what TubeHaus learned about you"), s.learnOff) { b -> set { it.copy(learnOff = b) } } }
-        r.row("data", tr("What TubeHaus learned about you") + " taste recommendations") { SItem(tr("What TubeHaus learned about you"), tr("See and change what your recommendations are based on")) { app.go(Screen.Learned) } }
-        r.row("data", tr("Import") + " takeout newpipe freetube invidious opml") { SItem(tr("Import"), tr("Subscriptions, history and playlists from YouTube (Google Takeout), NewPipe, FreeTube, Invidious, TubeHaus or OPML")) { importFile(app) } }
+        r.row("data", tr("Don't learn from what I watch")) { Toggle(tr("Don't learn from what I watch"), tr("History stays, but nothing goes into what NuvexTube learned about you"), s.learnOff) { b -> set { it.copy(learnOff = b) } } }
+        r.row("data", tr("What NuvexTube learned about you") + " taste recommendations") { SItem(tr("What NuvexTube learned about you"), tr("See and change what your recommendations are based on")) { app.go(Screen.Learned) } }
+        r.row("data", tr("Import") + " takeout newpipe freetube invidious opml") { SItem(tr("Import"), tr("Subscriptions, history and playlists from YouTube (Google Takeout), NewPipe, FreeTube, Invidious, NuvexTube or OPML")) { importFile(app) } }
         r.row("data", tr("Import from Google Takeout") + " takeout youtube music songs history playlists liked watch later") { SItem(tr("Import from Google Takeout"), tr("Pick which file it is, so it works in any language")) { dialog = "takeout" } }
         r.row("data", tr("Manage subscriptions")) { SItem(tr("Manage subscriptions"), tr("Remove channels, or all of them")) { app.go(Screen.ManageSubs) } }
-        r.row("data", tr("Export") + " backup") { SItem(tr("Export"), tr("A backup you can import here, into TubeHaus on a server, or into other apps")) { dialog = "export" } }
+        r.row("data", tr("Export") + " backup") { SItem(tr("Export"), tr("A backup you can import here, into NuvexTube on a server, or into other apps")) { dialog = "export" } }
         r.row("data", tr("Clear watch history") + " history") { SItem(tr("Clear watch history"), "") { dialog = "clear" } }
         r.group("data", tr("People on this device"))
         r.row("data", tr("People on this device") + " family household profile account switch user") { PeopleItems(app) }
-        r.group("data", tr("TubeHaus server"))
-        r.row("data", tr("TubeHaus server") + " sync server") { ServerItems(app) { dialog = "server" } }
+        r.group("data", tr("NuvexTube server"))
+        r.row("data", tr("NuvexTube server") + " sync server") { ServerItems(app) { dialog = "server" } }
         // ------------------------------------------------------------------ system (Windows: the tray, notifications)
         // starting with Windows, in the tray (read from Windows itself, where the switch lives)
         if (app.platform.canAutostart) r.row("system", tr("Start with Windows") + " startup autostart login boot tray") {
             var auto by remember { mutableStateOf(app.platform.autostartOn()) }
-            Toggle(tr("Start with Windows"), tr("TubeHaus waits in the tray from when you sign in, so new video notifications can come"), auto) { b ->
+            Toggle(tr("Start with Windows"), tr("NuvexTube waits in the tray from when you sign in, so new video notifications can come"), auto) { b ->
                 if (app.platform.setAutostart(b)) auto = b else app.toast(tr("Something went wrong"))
             }
         }
         if (app.platform.hasTray) r.row("system", tr("Close button minimizes to the tray") + " tray close minimize") {
-            Toggle(tr("Close button minimizes to the tray"), tr("TubeHaus keeps running by the clock; Quit in its icon's menu closes it"), s.closeToTray) { b -> set { it.copy(closeToTray = b) } }
+            Toggle(tr("Close button minimizes to the tray"), tr("NuvexTube keeps running by the clock; Quit in its icon's menu closes it"), s.closeToTray) { b -> set { it.copy(closeToTray = b) } }
         }
         if (app.platform.hasTray) r.row("system", tr("New video notifications") + " notification upload subscriptions alert tray") {
-            Toggle(tr("New video notifications"), tr("While TubeHaus is in the tray or in the background, a notification when a channel you follow uploads"), s.uploadAlerts) { b -> set { it.copy(uploadAlerts = b) } }
+            Toggle(tr("New video notifications"), tr("While NuvexTube is in the tray or in the background, a notification when a channel you follow uploads"), s.uploadAlerts) { b -> set { it.copy(uploadAlerts = b) } }
         }
         if (app.platform.canStayOnTop) r.row("system", tr("Always on top") + " window top over pin float") {
-            Toggle(tr("Always on top"), tr("The TubeHaus window stays over the other windows"), s.onTop) { b -> set { it.copy(onTop = b) } }
+            Toggle(tr("Always on top"), tr("The NuvexTube window stays over the other windows"), s.onTop) { b -> set { it.copy(onTop = b) } }
         }
         // ------------------------------------------------------------------ about
+        r.row("about", "developer jahseh instagram whatsapp support contact website codebuds") { DeveloperCard(app) }
         if (!app.platform.touch && !app.platform.tv) {
             r.group("about", tr("Keyboard shortcuts"))
             r.row("about", tr("Keyboard shortcuts") + " keys hotkeys") {
@@ -758,41 +776,25 @@ private fun SettingsRows(
             }
         }
         r.row("about", tr("Check for updates") + " update") {
-            Toggle(tr("Check for updates"), tr("Each time the app opens, on GitHub: a newer version, and fixes for when YouTube changes something. Nothing about you is sent."), s.checkUpdates) { b -> set { it.copy(checkUpdates = b) } }
+            Toggle(tr("Check for updates"), tr("Each time the app opens: fixes for when YouTube changes something. Nothing about you is sent."), s.checkUpdates) { b -> set { it.copy(checkUpdates = b) } }
         }
-        r.row("about", tr("Check now") + " update") { SItem(tr("Check now"), tr("See if a newer version is out")) { app.checkForUpdates(now = true, quiet = false) } }
-        app.platform.engineVersion()?.let { first ->
-            r.row("about", tr("Update the YouTube engine") + " engine") {
-                var engine by remember { mutableStateOf(first) }
-                var busy by remember { mutableStateOf(false) }
-                SItem(
-                    tr("Update the YouTube engine"),
-                    if (busy) tr("Checking…") else tr("Version {n}. Fixes for when YouTube changes something, without reinstalling the app").replace("{n}", engine.toString()),
-                ) {
-                    if (!busy) {
-                        busy = true
-                        app.scope.launch {
-                            val res = app.platform.updateEngine()
-                            busy = false
-                            when {
-                                res > 0 -> { engine = res; app.toast(tr("Engine updated to version {n}").replace("{n}", res.toString())) }
-                                res == 0 -> app.toast(tr("The engine is up to date"))
-                                else -> app.toast(tr("Couldn't reach GitHub. Try again later."))
-                            }
-                        }
-                    }
-                }
+        r.row("about", tr("Check now") + " update new version website codebuds") {
+            SItem(tr("Check now"), tr("Opens www.codebuds.site, where new versions are announced")) { app.platform.openExternal(CODEBUDS_URL) }
+        }
+        r.row("about", "NuvexTube version") {
+            SItem("NuvexTube $VERSION", tr("Everything happens on this device: it talks to YouTube directly, with no NuvexTube server, no account and no tracking. Your library and recommendations never leave it.")) {
+                app.platform.openExternal(CODEBUDS_URL)
             }
         }
-        r.row("about", tr("What's new") + " changelog") { SItem(tr("What's new"), tr("What changed in the last versions")) { app.showWhatsNew() } }
-        r.row("about", "TubeHaus version") {
-            SItem("TubeHaus $VERSION", tr("Everything happens on this device: it talks to YouTube directly, with no TubeHaus server, no account and no tracking. Your library and recommendations never leave it.")) {
-                app.platform.openExternal("https://github.com/biolend83/tubehaus/tree/android-app")
-            }
+        r.row("about", tr("Disclaimer")) { SItem(tr("Disclaimer"), tr("NuvexTube is independent, free, open-source software, not affiliated with YouTube or Google. It doesn't host any videos and comes with no warranty. Downloaded videos are for your own viewing: sharing or re-uploading them is your own responsibility. Use it in line with your local laws and the terms of the services it connects to.")) { } }
+        // the licence note, last and quiet
+        r.row("about", "license gpl open source") {
+            Text(
+                tr("Based on open-source software under GPL-3.0"),
+                fontSize = 12.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            )
         }
-        r.row("about", tr("Source code and updates") + " github") { SItem(tr("Source code and updates"), "github.com/biolend83/tubehaus") { app.platform.openExternal("https://github.com/biolend83/tubehaus/releases") } }
-        r.row("about", "Discord" + " community chat help") { SItem("Discord", tr("Help, bug reports, ideas and news")) { app.platform.openExternal(DISCORD) } }
-        r.row("about", tr("Disclaimer")) { SItem(tr("Disclaimer"), tr("TubeHaus is independent, free, open-source software, not affiliated with YouTube or Google. It doesn't host any videos and comes with no warranty. Downloaded videos are for your own viewing: sharing or re-uploading them is your own responsibility. Use it in line with your local laws and the terms of the services it connects to.")) { app.platform.openExternal("https://github.com/biolend83/tubehaus#disclaimer") } }
         if (q.isNotEmpty() && r.count == 0) item { Empty(tr("No setting matches \"{q}\"").replace("{q}", q)) }
     }
     when (dialog) {
@@ -819,7 +821,7 @@ private fun SettingsRows(
             text = {
                 Column {
                     for ((fmt, label) in listOf(
-                        "tubehaus" to tr("TubeHaus backup (everything)"),
+                        "tubehaus" to tr("NuvexTube backup (everything)"),
                         "invidious" to tr("Invidious (subscriptions, history, playlists)"),
                         "csv" to tr("CSV subscriptions (YouTube / Google Takeout format)"),
                         "opml" to tr("OPML subscriptions (feed readers)"),
@@ -884,7 +886,7 @@ private fun Note(text: String) {
 
 /**
  * Everyone who uses the app on this device, each with their own library, recommendations, settings
- * and TubeHaus server login. A tap switches; "Add a person" starts someone with an empty library.
+ * and NuvexTube server login. A tap switches; "Add a person" starts someone with an empty library.
  */
 @Composable
 private fun PeopleItems(app: AppState) {
@@ -894,7 +896,7 @@ private fun PeopleItems(app: AppState) {
     var switching by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
     Column {
-        if (p.names.isEmpty()) Note(tr("Everyone in the house can have their own subscriptions, history and recommendations here, and their own TubeHaus server login."))
+        if (p.names.isEmpty()) Note(tr("Everyone in the house can have their own subscriptions, history and recommendations here, and their own NuvexTube server login."))
         for (e in p.names) {
             val id = Store.personId(e)
             val me = id == p.current
@@ -923,7 +925,7 @@ private fun PeopleItems(app: AppState) {
         } else AlertDialog(
             onDismissRequest = { removing = null },
             title = { Text(tr("Remove {n}?").replace("{n}", who)) },
-            text = { Text(tr("Their library, history and settings on this device are deleted. What's on a TubeHaus server stays there.")) },
+            text = { Text(tr("Their library, history and settings on this device are deleted. What's on a NuvexTube server stays there.")) },
             confirmButton = { TextButton(onClick = { app.store.removePerson(id); removing = null }) { Text(tr("Remove")) } },
             dismissButton = { TextButton(onClick = { removing = null }) { Text(tr("Cancel")) } },
         )
@@ -937,8 +939,8 @@ private fun ServerItems(app: AppState, open: () -> Unit) {
     val problem by app.sync.problem.collectAsState()
     val at by app.sync.syncedAt.collectAsState()
     if (s.server.isEmpty()) {
-        SItem(tr("Connect to a TubeHaus server"),
-            tr("Share subscriptions, history and playlists with TubeHaus on your own server and your other devices"), open)
+        SItem(tr("Connect to a NuvexTube server"),
+            tr("Share subscriptions, history and playlists with NuvexTube on your own server and your other devices"), open)
         return
     }
     Column {
@@ -962,7 +964,7 @@ internal fun serverProblem(code: String) = when (code) {
     "address" -> tr("That doesn't look like a web address")
     "login" -> tr("The user name or password is wrong")
     "public" -> tr("This is a public instance: it keeps libraries in each browser, so there is nothing to sync")
-    "notTubeHaus" -> tr("No TubeHaus server answered there")
+    "notNuvexTube" -> tr("No NuvexTube server answered there")
     "noBrowserSignIn" -> tr("This server has no accounts, or is older than 1.6.5: use the user name and password")
     "expired" -> tr("Nobody pressed Allow in time. Try again")
     "cert" -> tr("The server's certificate isn't trusted. Add its CA certificate with Add certificate")
@@ -982,11 +984,11 @@ private fun ServerDialog(app: AppState, close: () -> Unit) {
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     AlertDialog(
         onDismissRequest = { if (!busy) close() },
-        title = { Text(tr("TubeHaus server")) },
+        title = { Text(tr("NuvexTube server")) },
         text = {
             // scrolls: on a TV the browser sign-in (single sign-on, nothing to type with the remote) is further down (#185)
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(tr("The address of your TubeHaus server (the web version). Your subscriptions, history and playlists from here are added to it, and from then on both stay the same."),
+                Text(tr("The address of your NuvexTube server (the web version). Your subscriptions, history and playlists from here are added to it, and from then on both stay the same."),
                     style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(address, { address = it.trim() }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true,
                     placeholder = { Text("tube.example.com") })
@@ -1020,7 +1022,7 @@ private fun ServerDialog(app: AppState, close: () -> Unit) {
                     TextButton(enabled = !busy && address.isNotBlank(), onClick = {
                         busy = true; error = null
                         job = app.scope.launch {
-                            val e = app.sync.connectInBrowser(address, "TubeHaus " + tr("app")) { url, code ->
+                            val e = app.sync.connectInBrowser(address, "NuvexTube " + tr("app")) { url, code ->
                                 browser = url to code
                                 app.platform.openExternal(url)
                             }
@@ -1085,6 +1087,107 @@ private fun Words(title: String, sub: String, modifier: Modifier) {
     }
 }
 
+/** the developer's official links (Settings → About, first) */
+private const val CODEBUDS_URL = "https://www.codebuds.site"
+private const val INSTAGRAM_URL = "https://instagram.com/jahseh_hc"
+private const val WHATSAPP_URL = "https://wa.me/51935040872"
+
+/** The developer card: who made NuvexTube, and under the name a row with Instagram and WhatsApp to tap. */
+@Composable
+private fun DeveloperCard(app: AppState) {
+    val c = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth()
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(accent.copy(alpha = 0.24f), accent.copy(alpha = 0.04f))))
+            .padding(vertical = 20.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(60.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF0A0B10)), contentAlignment = Alignment.Center) {
+                LogoMark(Modifier.fillMaxSize().padding(11.dp), ink = Color.White)
+            }
+            Column(Modifier.padding(start = 16.dp)) {
+                Text("Jahseh", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Text(tr("Developer of NuvexTube"), fontSize = 14.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+        // right under the name: the two ways to reach him, as their own icons
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SocialButton(SocialIcons.instagram, "Instagram", "@jahseh_hc",
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFFEDA75), Color(0xFFFA7E1E), Color(0xFFD62976), Color(0xFF962FBF), Color(0xFF4F5BD5))),
+                Modifier.weight(1f)) { app.platform.openExternal(INSTAGRAM_URL) }
+            SocialButton(SocialIcons.whatsapp, "WhatsApp", "+51 935 040 872", androidx.compose.ui.graphics.SolidColor(Color(0xFF25D366)),
+                Modifier.weight(1f)) { app.platform.openExternal(WHATSAPP_URL) }
+        }
+        Spacer(Modifier.height(8.dp))
+        DevLine(Sym.Language.fill, tr("Website & updates"), "www.codebuds.site") { app.platform.openExternal(CODEBUDS_URL) }
+    }
+}
+
+/** one way to reach the developer: the network's icon in its colours, its name and the handle; a tap opens it */
+@Composable
+private fun SocialButton(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, handle: String, tint: androidx.compose.ui.graphics.Brush, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.heightIn(min = 56.dp).nuvexGlass(GlassCardShape)
+            .clickable(role = Role.Button, onClickLabel = name, onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(tint), contentAlignment = Alignment.Center) {
+            Icon(icon, name, tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+        Column(Modifier.padding(start = 10.dp).weight(1f)) {
+            Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            Text(handle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Instagram's and WhatsApp's marks, drawn as vectors (24 dp grid), for the developer card */
+private object SocialIcons {
+    private fun ImageVector.Builder.stroke(d: String, w: Float = 1.9f) = addPath(
+        androidx.compose.ui.graphics.vector.PathParser().parsePathString(d).toNodes(),
+        stroke = androidx.compose.ui.graphics.SolidColor(Color.White), strokeLineWidth = w,
+        strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round, strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
+    )
+    private fun ImageVector.Builder.fill(d: String) = addPath(
+        androidx.compose.ui.graphics.vector.PathParser().parsePathString(d).toNodes(), fill = androidx.compose.ui.graphics.SolidColor(Color.White),
+    )
+
+    /** a rounded square, the lens and the flash */
+    val instagram: ImageVector by lazy {
+        ImageVector.Builder("Instagram", 24.dp, 24.dp, 24f, 24f).apply {
+            stroke("M7.2,2.8 H16.8 A4.4,4.4 0 0 1 21.2,7.2 V16.8 A4.4,4.4 0 0 1 16.8,21.2 H7.2 A4.4,4.4 0 0 1 2.8,16.8 V7.2 A4.4,4.4 0 0 1 7.2,2.8 Z")
+            stroke("M12,7.8 A4.2,4.2 0 1 1 11.99,7.8 Z")
+            fill("M17.5,5.3 A1.2,1.2 0 1 1 17.49,5.3 Z")
+        }.build()
+    }
+
+    /** the round speech bubble with its tail at the lower left, a handset inside */
+    val whatsapp: ImageVector by lazy {
+        ImageVector.Builder("WhatsApp", 24.dp, 24.dp, 24f, 24f).apply {
+            stroke("M7.2,19.6 A9,9 0 1 0 4.4,16.8 L3.2,20.8 Z")
+            addGroup(pivotX = 12f, pivotY = 12f, scaleX = 0.5f, scaleY = 0.5f)
+            fill("M20.01,15.38c-1.23,0 -2.42,-0.2 -3.53,-0.56 -0.35,-0.12 -0.74,-0.03 -1.01,0.24l-1.57,1.97c-2.83,-1.35 -5.48,-3.9 -6.89,-6.83l1.95,-1.66c0.27,-0.28 0.35,-0.67 0.24,-1.02 -0.37,-1.11 -0.56,-2.3 -0.56,-3.53 0,-0.54 -0.45,-0.99 -0.99,-0.99H4.19C3.65,3 3,3.24 3,3.99 3,13.28 10.73,21 20.01,21c0.71,0 0.99,-0.63 0.99,-1.18v-3.45c0,-0.54 -0.45,-0.99 -0.99,-0.99z")
+            clearGroup()
+        }.build()
+    }
+}
+
+@Composable
+private fun DevLine(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = accent, modifier = Modifier.size(22.dp))
+        }
+        Column(Modifier.padding(start = 14.dp).weight(1f)) {
+            Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleSmall, color = accent)
+        }
+    }
+}
+
 @Composable
 private fun SItem(title: String, sub: String, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
@@ -1106,7 +1209,7 @@ private fun Toggle(title: String, sub: String, on: Boolean, enabled: Boolean = t
             uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
             uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
         ) else SwitchDefaults.colors(
-            checkedThumbColor = Color.White, checkedTrackColor = accent, checkedBorderColor = Color.Transparent,
+            checkedThumbColor = onAccent(accent), checkedTrackColor = accent, checkedBorderColor = Color.Transparent,
             uncheckedThumbColor = Color.White, uncheckedTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
             uncheckedBorderColor = Color.Transparent,
         ))
@@ -1242,7 +1345,7 @@ fun LearnedScreen(app: AppState) {
                     TextButton(onClick = { naming = true }) { Text(tr("New profile")) }
                     TextButton(onClick = {
                         app.platform.openTextFile { text ->
-                            if (text != null && importProfile(app, text) == null) app.toast(tr("This file isn't a TubeHaus profile"))
+                            if (text != null && importProfile(app, text) == null) app.toast(tr("This file isn't a NuvexTube profile"))
                         }
                     }) { Text(tr("Import a profile")) }
                 }
@@ -1250,7 +1353,7 @@ fun LearnedScreen(app: AppState) {
             if (names.size > 1) item { SectionTitle(tr("Profile: {p}").replace("{p}", profileLabel(st.profile))) }
             item {
                 Column(Modifier.padding(16.dp)) {
-                    Text(tr("What TubeHaus learned about you"), style = MaterialTheme.typography.titleLarge)
+                    Text(tr("What NuvexTube learned about you"), style = MaterialTheme.typography.titleLarge)
                     Text(
                         tr("Worked out on this device from what you watch, how much of it, and what you like, skip or hide. Old tastes fade by themselves. Nothing here is sent anywhere."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
@@ -1311,7 +1414,7 @@ fun LearnedScreen(app: AppState) {
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text(tr("Forget everything TubeHaus learned?")) },
+        title = { Text(tr("Forget everything NuvexTube learned?")) },
         text = { Text(tr("Your subscriptions, history and playlists stay.")) },
         confirmButton = { TextButton(onClick = { Learn.reset(app.store); app.rec.clearCache(); confirm = false }) { Text(tr("Start over")) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(tr("Cancel")) } },

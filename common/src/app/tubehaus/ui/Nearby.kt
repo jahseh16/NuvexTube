@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -41,7 +40,7 @@ import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 /*
- * Nearby devices (Settings → Nearby devices, off until turned on): the TubeHaus apps on the same Wi-Fi
+ * Nearby devices (Settings → Nearby devices, off until turned on): the NuvexTube apps on the same Wi-Fi
  * find each other and say what they are playing. From here you can carry on with what the TV is
  * playing, send the video you're watching to the computer, or use the phone as the TV's remote.
  * Everything stays on the home network (UDP to the other devices, nothing over the internet), and a
@@ -296,7 +295,7 @@ fun RemoteDialog(app: AppState, id: String, close: () -> Unit) {
         text = {
             val now = d?.now
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                if (d == null) Text(tr("This device isn't answering. Is TubeHaus open on it, with Nearby devices on?"))
+                if (d == null) Text(tr("This device isn't answering. Is NuvexTube open on it, with Nearby devices on?"))
                 else if (now == null) Text(tr("Nothing is playing there."))
                 else {
                     Text(now.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -332,7 +331,7 @@ fun SendToDialog(app: AppState, v: Video, close: () -> Unit) {
         title = { Text(tr("Play on another device")) },
         text = {
             Column {
-                if (list.isEmpty()) Text(tr("No other TubeHaus found on this Wi-Fi. Open TubeHaus there and turn on Nearby devices in its settings."))
+                if (list.isEmpty()) Text(tr("No other NuvexTube found on this Wi-Fi. Open NuvexTube there and turn on Nearby devices in its settings."))
                 for (d in list) Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tvClickable(RoundedCornerShape(12.dp)) {
                         app.near.sendVideo(d, v, app.player.state.value.positionMs); close()
@@ -366,7 +365,7 @@ fun SyncLibraryDialog(app: AppState, close: () -> Unit) {
             Column {
                 Text(tr("Both devices get everything either has: subscriptions, history, playlists, likes and Watch later. Nothing is removed. It goes straight between the two over this Wi-Fi, without a server."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
-                if (list.isEmpty()) Text(tr("No other TubeHaus found on this Wi-Fi. Open TubeHaus there and turn on Nearby devices in its settings."))
+                if (list.isEmpty()) Text(tr("No other NuvexTube found on this Wi-Fi. Open NuvexTube there and turn on Nearby devices in its settings."))
                 for (d in list) Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tvClickable(RoundedCornerShape(12.dp)) {
                         app.near.syncLibrary(d); close()

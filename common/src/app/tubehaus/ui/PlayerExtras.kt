@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -40,7 +39,7 @@ import androidx.compose.ui.unit.sp
 import app.tubehaus.data.PictureFx
 import kotlinx.coroutines.launch
 
-/** each window's Volume boost (1 = off): not kept, so TubeHaus never starts louder than its slider */
+/** each window's Volume boost (1 = off): not kept, so NuvexTube never starts louder than its slider */
 private val boosts = mutableStateMapOf<AppState, Float>()
 private val BOOSTS = listOf(1f, 1.25f, 1.5f, 2f)
 
@@ -115,7 +114,7 @@ private fun SpeedButton(app: AppState, st: PlayerState) {
 
 /** the video's picture saved with the pictures and copied (the Screenshot button, the video's right-click menu) */
 internal suspend fun takeScreenshot(app: AppState) {
-    val title = (app.playback.video?.title ?: "TubeHaus").replace(Regex("""[\\/:*?"<>|]"""), "").trim().take(60).ifEmpty { "TubeHaus" }
+    val title = (app.playback.video?.title ?: "NuvexTube").replace(Regex("""[\\/:*?"<>|]"""), "").trim().take(60).ifEmpty { "NuvexTube" }
     // the local date and time; common code has no date formatter (Kotlin/Native)
     val sec = Sys.nowMs() / 1000
     val at = Sys.today() + " " + listOf(Sys.hour().toLong(), sec % 3600 / 60, sec % 60).joinToString(".") { it.toString().padStart(2, '0') }

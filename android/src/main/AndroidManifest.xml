@@ -3,7 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- only when a download folder outside TubeHaus's own is picked (Downloads, Change): asked for then -->
+    <!-- only when a download folder outside NuvexTube's own is picked (Downloads, Change): asked for then -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -32,21 +32,21 @@
     </queries>
 
     <application
-        android:name=".TubeApp"
+        android:name="app.tubehaus.android.TubeApp"
         android:networkSecurityConfig="@xml/network_security"
         android:allowBackup="false"
         android:requestLegacyExternalStorage="true"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="${appLabel}"
         android:banner="@drawable/tv_banner"
         android:supportsRtl="true"
-        android:theme="@style/Theme.TubeHaus">
+        android:theme="@style/Theme.NuvexTube">
         <meta-data android:name="tubehaus.sabrOnly" android:value="${sabrOnly}" />
 
         <activity
-            android:name=".MainActivity"
+            android:name="app.tubehaus.android.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:supportsPictureInPicture="true"
@@ -71,7 +71,7 @@
                 <data android:host="youtu.be" />
                 <data android:host="music.youtube.com" />
             </intent-filter>
-            <!-- "Share" a link to TubeHaus -->
+            <!-- "Share" a link to NuvexTube -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -89,7 +89,7 @@
 
         <!-- Android Auto: thumbnails for the car's lists (see Car.kt) -->
         <provider
-            android:name=".ArtProvider"
+            android:name="app.tubehaus.android.ArtProvider"
             android:authorities="${applicationId}.art"
             android:exported="true" />
 
@@ -98,18 +98,18 @@
 
         <!-- new video notifications: Android's job scheduler runs it about every 15 minutes (UploadAlerts) -->
         <service
-            android:name=".UploadAlertJob"
+            android:name="app.tubehaus.android.UploadAlertJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- while a video plays on a TV, which fetches it from the phone -->
         <service
-            android:name=".CastService"
+            android:name="app.tubehaus.android.CastService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
         <service
-            android:name=".PlaybackService"
+            android:name="app.tubehaus.android.PlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>

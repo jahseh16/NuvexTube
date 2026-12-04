@@ -21,7 +21,7 @@ import java.net.SocketTimeoutException
 import kotlin.concurrent.thread
 
 /**
- * Nearby devices over the home network: each TubeHaus says hello (who it is, what it plays) by UDP
+ * Nearby devices over the home network: each NuvexTube says hello (who it is, what it plays) by UDP
  * broadcast every few seconds on one port, and listens there for the others' hellos and for the
  * commands sent straight to it. Small JSON messages; nothing leaves the local network.
  */

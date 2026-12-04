@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -158,7 +157,6 @@ class Casting(private val app: AppState) {
             app.player.target.value = l
             app.player.local.stop()
             app.playback.replay(pos)
-            app.starNote(cast = true)
             // until the device goes away by itself
             val why = l.lost.filterNotNull().first()
             if (link === l) {
@@ -238,7 +236,7 @@ fun CastDialog(app: AppState) {
                     Text(tr("No TVs found. The TV (Chromecast, Google TV or a TV with Cast built in) has to be on the same Wi-Fi as this device."), style = MaterialTheme.typography.bodyMedium)
                 }
                 Text(
-                    tr("While casting, the video goes to the TV through this device: keep it on the same Wi-Fi, with TubeHaus open."),
+                    tr("While casting, the video goes to the TV through this device: keep it on the same Wi-Fi, with NuvexTube open."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 12.dp),
                 )

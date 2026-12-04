@@ -24,23 +24,27 @@ interface Platform {
     val weak: Boolean get() = false
     /** videos can be saved to watch without internet (every app does; a platform without it can say so) */
     val canDownload: Boolean get() = true
-    /** Windows: TubeHaus has an icon by the clock it can stay in (desktop/TrayMenu.kt) */
+    /** Windows: NuvexTube has an icon by the clock it can stay in (desktop/TrayMenu.kt) */
     val hasTray: Boolean get() = false
-    /** Windows: TubeHaus can start with Windows, in the tray (desktop/Autostart.kt) */
+    /** Windows: NuvexTube can start with Windows, in the tray (desktop/Autostart.kt) */
     val canAutostart: Boolean get() = false
     fun autostartOn(): Boolean = false
     fun setAutostart(on: Boolean): Boolean = false
-    /** new video notifications come while TubeHaus is closed: Android's job scheduler (android/UploadAlerts.kt) */
+    /** new video notifications come while NuvexTube is closed: Android's job scheduler (android/UploadAlerts.kt) */
     val notifiesUploads: Boolean get() = false
     val player: VideoPlayer
     /** a picture request whose pixels code can read (Android draws to the GPU by default, which software canvases refuse) */
     fun readableImage(b: coil3.request.ImageRequest.Builder): coil3.request.ImageRequest.Builder = b
     /** Google Cast: the TVs on this Wi-Fi to send videos to (Android, the desktop); null where there is none */
     val caster: Caster? get() = null
-    /** the other TubeHaus apps on this Wi-Fi (ui/Nearby.kt); null where there is none */
+    /** the other NuvexTube apps on this Wi-Fi (ui/Nearby.kt); null where there is none */
     val nearby: Nearby? get() = null
     /** the computer: a second, silent player for the video under the pointer (Components.HoverPreview); null elsewhere */
     val previewPlayer: VideoPlayer? get() = null
+    /** Android 12+: put inside a dialog, blurs the page behind its window (the glass look, ui/Glass.kt); null elsewhere */
+    val dialogBackdrop: (@Composable () -> Unit)? get() = null
+    /** whether [dialogBackdrop] can blur right now (Android 12+, not in battery saver): when not, sheets and menus are drawn nearly solid */
+    val windowBlur: Boolean get() = false
     /** iPad and iPhone: the AirPlay button in the player's controls; null elsewhere */
     val airplay: (@Composable (Modifier) -> Unit)? get() = null
     /** the player's button that moves the video into a small window over other apps (Android phones, iPhone and iPad) */
@@ -80,7 +84,7 @@ interface Platform {
      * can't, and the release page is opened instead.
      */
     fun installUpdate(url: String, progress: (Float) -> Unit, done: (Boolean) -> Unit): Boolean = false
-    /** Android: signed with the release key (TubeHaus-release-*.apk, IzzyOnDroid) rather than the debug key of TubeHaus-*.apk */
+    /** Android: signed with the release key (NuvexTube-release-*.apk, IzzyOnDroid) rather than the debug key of NuvexTube-*.apk */
     val releaseKey: Boolean get() = false
     /** iPad: the YouTube engine (engine.js) is updated on its own; its version, null elsewhere */
     fun engineVersion(): Int? = null

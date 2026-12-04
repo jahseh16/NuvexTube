@@ -1,15 +1,15 @@
-# TubeHaus as a Flatpak: the desktop app (its own Java runtime inside, from the Gradle build) and the
+# NuvexTube as a Flatpak: the desktop app (its own Java runtime inside, from the Gradle build) and the
 # libmpv it plays with, so nothing has to be installed on the system.
 #
 # Built in CI (.github/workflows/flatpak.yml): the app is built with Gradle first and put in ./app, then
-#   flatpak-builder --user --install build io.github.biolend83.TubeHaus.yml
-# The mpv part follows Flathub's own io.mpv.Mpv, cut down to what TubeHaus uses: libmpv only (no mpv
+#   flatpak-builder --user --install build com.nuvex.tube.yml
+# The mpv part follows Flathub's own io.mpv.Mpv, cut down to what NuvexTube uses: libmpv only (no mpv
 # command), drawing into the app's window in software, sound through PulseAudio/PipeWire.
-id: io.github.biolend83.TubeHaus
+id: com.nuvex.tube
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
-command: tubehaus
+command: nuvextube
 
 finish-args:
   - --share=network
@@ -101,25 +101,25 @@ modules:
         tag: v0.42.0
         commit: b0841e8c4d156b8403dc1876c4cbd9011eb583f3
 
-  - name: tubehaus
+  - name: nuvextube
     buildsystem: simple
     build-commands:
-      - mkdir -p /app/tubehaus /app/bin
-      - cp -a app/. /app/tubehaus/
-      - install -Dm755 tubehaus.sh /app/bin/tubehaus
-      - install -Dm644 io.github.biolend83.TubeHaus.desktop /app/share/applications/io.github.biolend83.TubeHaus.desktop
-      - install -Dm644 io.github.biolend83.TubeHaus.metainfo.xml /app/share/metainfo/io.github.biolend83.TubeHaus.metainfo.xml
-      - install -Dm644 icon.png /app/share/icons/hicolor/512x512/apps/io.github.biolend83.TubeHaus.png
+      - mkdir -p /app/nuvextube /app/bin
+      - cp -a app/. /app/nuvextube/
+      - install -Dm755 nuvextube.sh /app/bin/nuvextube
+      - install -Dm644 com.nuvex.tube.desktop /app/share/applications/com.nuvex.tube.desktop
+      - install -Dm644 com.nuvex.tube.metainfo.xml /app/share/metainfo/com.nuvex.tube.metainfo.xml
+      - install -Dm644 icon.png /app/share/icons/hicolor/512x512/apps/com.nuvex.tube.png
     sources:
-      # the app as Gradle builds it (desktop/build/compose/binaries/main-release/app/TubeHaus), put here by CI
+      # the app as Gradle builds it (desktop/build/compose/binaries/main-release/app/NuvexTube), put here by CI
       - type: dir
         path: app
         dest: app
       - type: file
-        path: tubehaus.sh
+        path: nuvextube.sh
       - type: file
-        path: io.github.biolend83.TubeHaus.desktop
+        path: com.nuvex.tube.desktop
       - type: file
-        path: io.github.biolend83.TubeHaus.metainfo.xml
+        path: com.nuvex.tube.metainfo.xml
       - type: file
         path: icon.png

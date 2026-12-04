@@ -519,7 +519,6 @@ class Playback(private val app: AppState) {
             store.savePosition(v, posSec, s.durationMs / 1000)
         }
         if (watchedMs > 0) learnNow()
-        if (watchedMs >= 60_000) app.starNote()
     }
 
     /** close the video entirely */

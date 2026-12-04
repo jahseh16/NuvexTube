@@ -86,12 +86,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -1756,7 +1754,7 @@ internal fun KeysDialog(close: () -> Unit) {
         "↑ / ↓" to "Volume", "M" to "Mute", "F" to "Full screen", "T" to "Theater mode", "C" to "Captions",
         ", / ." to "Slower / faster", "N / P" to "Next / previous video", "0–9" to "Jump to 0–90%", "F11" to "Full screen window",
     )
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = close,
         confirmButton = { androidx.compose.material3.TextButton(onClick = close) { Text(tr("Close")) } },
         title = { Text(tr("Keyboard shortcuts")) },

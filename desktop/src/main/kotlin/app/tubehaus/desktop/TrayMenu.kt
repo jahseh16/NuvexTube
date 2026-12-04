@@ -70,7 +70,7 @@ private const val ALERT_MANY = "many"
 
 /**
  * New video notifications (Settings → New video notifications): every 15 minutes the subscriptions' feeds are
- * read again, and an upload not seen before shows as a system notification, while TubeHaus is in the tray or
+ * read again, and an upload not seen before shows as a system notification, while NuvexTube is in the tray or
  * another app is in front (in front, the bell already counts it). What was there at start-up isn't news; the
  * channels muted in the bell and Shorts are left out. One upload says its channel and title, several how many.
  */
@@ -93,7 +93,7 @@ private suspend fun uploadAlerts(state: AppState, icon: TrayIcon, onAlert: (Vide
                         val v = fresh[0]
                         onAlert(v)
                         icon.actionCommand = ""
-                        icon.displayMessage(v.author.ifEmpty { "TubeHaus" }, v.title, TrayIcon.MessageType.NONE)
+                        icon.displayMessage(v.author.ifEmpty { "NuvexTube" }, v.title, TrayIcon.MessageType.NONE)
                     } else {
                         onAlert(null)
                         icon.actionCommand = ALERT_MANY
@@ -113,7 +113,7 @@ private const val ROW_H = 40
 private const val HEAD_H = 54
 
 /**
- * TubeHaus's icon by the clock (Windows): a click brings the window back, a right click opens a menu drawn
+ * NuvexTube's icon by the clock (Windows): a click brings the window back, a right click opens a menu drawn
  * like the app (its theme and font, rounded) instead of the system's plain one: play or pause, next, open, quit.
  * The window closed while something plays leaves the app here, still playing, until Quit.
  */
@@ -210,7 +210,7 @@ private fun TrayMenu(state: AppState, platform: DesktopPlatform, at: IntOffset, 
                         }
                         MenuRow(Sym.SkipNext.fill, tr("Next"), enabled = pb.next != null) { pb.skipNext() }
                     }
-                    MenuRow(Sym.Home.outline, tr("Open TubeHaus"), onClick = onOpen)
+                    MenuRow(Sym.Home.outline, tr("Open NuvexTube"), onClick = onOpen)
                     Divider()
                     MenuRow(Sym.Close.fill, tr("Quit"), onClick = onQuit)
                 }

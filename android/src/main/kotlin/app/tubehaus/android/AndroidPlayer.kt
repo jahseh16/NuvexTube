@@ -1,5 +1,6 @@
 package app.tubehaus.android
 
+import com.nuvex.tube.R
 import android.app.UiModeManager
 import android.content.Context
 import android.content.pm.PackageManager
