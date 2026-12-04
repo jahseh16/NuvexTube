@@ -925,6 +925,16 @@ private fun UpdateDialog(app: AppState, r: app.tubehaus.engine.Remote.Release) {
     // a TV remote starts on "Update now": nothing in the box had the focus, so the remote couldn't reach it (#167)
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { repeat(5) { delay(120); if (runCatching { first.requestFocus() }.isSuccess) return@LaunchedEffect } }
+    /** Update: download the file and open the installer (Android), or open the page for the file (elsewhere) */
+    fun start() {
+        val url = r.download
+        val inApp = url != null && app.platform.installUpdate(url, r.sha256, { got = it }) { ok ->
+            if (ok) app.update = null else { failed = true; app.platform.openExternal(r.page); app.update = null }
+        }
+        if (inApp) got = 0f else { app.platform.openExternal(url ?: r.page); app.update = null }
+    }
+    // a notification's Update button: no second tap needed
+    LaunchedEffect(app.updateAutoStart) { if (app.updateAutoStart && got == null) { app.updateAutoStart = false; start() } }
     AlertDialog(
         onDismissRequest = { if (got == null) app.update = null },
         title = { Text(tr("NuvexTube {v} is out").replace("{v}", r.version)) },
@@ -944,18 +954,12 @@ private fun UpdateDialog(app: AppState, r: app.tubehaus.engine.Remote.Release) {
             }
         },
         confirmButton = {
-            TextButton(enabled = got == null, modifier = Modifier.focusRequester(first), onClick = {
-                val url = r.download
-                val inApp = url != null && app.platform.installUpdate(url, { got = it }) { ok ->
-                    if (ok) app.update = null else { failed = true; app.platform.openExternal(r.page); app.update = null }
-                }
-                if (inApp) got = 0f else { app.platform.openExternal(url ?: r.page); app.update = null }
-            }) { Text(tr(if (r.download != null && (app.platform.name == "android" || r.download.endsWith(".msi"))) "Update now" else "Download")) }
+            TextButton(enabled = got == null, modifier = Modifier.focusRequester(first), onClick = { start() }) { Text(tr(if (r.download != null && (app.platform.name == "android" || r.download.endsWith(".msi"))) "Update now" else "Download")) }
         },
         dismissButton = {
             Row {
                 TextButton(onClick = { app.store.settings.update { it.copy(skipVersion = r.version) }; app.update = null }) { Text(tr("Skip this version")) }
-                TextButton(onClick = { app.update = null }) { Text(tr("Later")) }
+                TextButton(onClick = { app.putOffUpdate(r.version) }) { Text(tr("Later")) }
             }
         },
     )

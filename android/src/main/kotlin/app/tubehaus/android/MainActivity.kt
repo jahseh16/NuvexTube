@@ -199,6 +199,11 @@ class MainActivity : ComponentActivity() {
 
     /** a shared or opened YouTube link */
     private fun handle(i: Intent?) {
+        // the update notification: its body shows the update dialog, its Update button starts the download
+        when (i?.getStringExtra(Updater.EXTRA)) {
+            Updater.SHOW -> { Updater.dismissAvailable(this); state.checkNow(); return }
+            Updater.INSTALL -> { Updater.dismissAvailable(this); state.checkNow(install = true); return }
+        }
         // developer builds: adb shell am start -n <app>/.MainActivity --es th_sabrcheck <video id> (results in logcat, tag THSABR)
         val check = i?.getStringExtra("th_sabrcheck")
         if (check != null && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {

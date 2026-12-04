@@ -83,7 +83,7 @@ interface Platform {
      * Downloads [url] (an app update) and opens the system installer; false when this platform
      * can't, and the release page is opened instead.
      */
-    fun installUpdate(url: String, progress: (Float) -> Unit, done: (Boolean) -> Unit): Boolean = false
+    fun installUpdate(url: String, sha256: String, progress: (Float) -> Unit, done: (Boolean) -> Unit): Boolean = false
     /** Android: signed with the release key (NuvexTube-release-*.apk, IzzyOnDroid) rather than the debug key of NuvexTube-*.apk */
     val releaseKey: Boolean get() = false
     /** iPad: the YouTube engine (engine.js) is updated on its own; its version, null elsewhere */

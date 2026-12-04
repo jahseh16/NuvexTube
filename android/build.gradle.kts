@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -49,13 +51,15 @@ android {
     androidResources.ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!lite"
 
     signingConfigs {
-        // the release key lives outside the repository; without it the APK is signed with the debug key
-        val ks = providers.environmentVariable("NUVEXTUBE_KEYSTORE").orNull
+        // the release key never goes to git: its path and passwords come from local.properties (or env vars in CI)
+        val props = Properties().also { p -> rootProject.file("local.properties").takeIf { it.exists() }?.reader()?.use(p::load) }
+        fun cfg(name: String): String? = props.getProperty(name) ?: providers.environmentVariable(name).orNull
+        val ks = cfg("NUVEXTUBE_KEYSTORE")
         if (ks != null) create("release") {
-            storeFile = file(ks)
-            storePassword = providers.environmentVariable("NUVEXTUBE_KEYSTORE_PASSWORD").get()
-            keyAlias = providers.environmentVariable("NUVEXTUBE_KEY_ALIAS").getOrElse("nuvextube")
-            keyPassword = providers.environmentVariable("NUVEXTUBE_KEY_PASSWORD").orNull ?: storePassword
+            storeFile = rootProject.file(ks)
+            storePassword = cfg("NUVEXTUBE_KEYSTORE_PASSWORD")
+            keyAlias = cfg("NUVEXTUBE_KEY_ALIAS") ?: "nuvextube"
+            keyPassword = cfg("NUVEXTUBE_KEY_PASSWORD") ?: storePassword
         }
     }
 
@@ -121,6 +125,8 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.7.1")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    // the look for a new NuvexTube every 12 hours, in the background (Updater.kt)
+    implementation("androidx.work:work-runtime-ktx:2.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("com.squareup.okhttp3:okhttp:$okHttpVersion")
     // QuickJS, the JavaScript engine SABR can run in without a WebView (JsSabr)

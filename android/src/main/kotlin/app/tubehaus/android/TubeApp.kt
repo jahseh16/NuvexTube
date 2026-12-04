@@ -54,6 +54,8 @@ class TubeApp : Application() {
         platform = AndroidPlatform(this)
         // new video notifications, also while NuvexTube is closed (not on a TV)
         if (!platform.tv) runCatching { UploadAlerts.schedule(this) }
+        // a new version of NuvexTube: looked for every 12 hours (the switch in Settings is read at each look)
+        if (!platform.tv) runCatching { Updater.schedule(this) }
     }
 }
 
@@ -323,41 +325,9 @@ class AndroidPlatform(private val app: Application) : Platform {
         audio.setStreamVolume(AudioManager.STREAM_MUSIC, (v.coerceIn(0f, 1f) * max).roundToInt(), 0)
     }
 
-    /** downloads the APK into the cache and hands it to the system installer (same signing key, so it updates in place) */
-    override fun installUpdate(url: String, progress: (Float) -> Unit, done: (Boolean) -> Unit): Boolean {
-        val main = Handler(Looper.getMainLooper())
-        Thread {
-            val ok = runCatching {
-                val dir = File(app.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-                val apk = File(dir, "NuvexTube.apk")
-                Net.client.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                    require(r.isSuccessful) { "HTTP ${r.code}" }
-                    val body = r.body ?: error("empty")
-                    val total = body.contentLength().takeIf { it > 0 } ?: -1
-                    body.byteStream().use { inp ->
-                        apk.outputStream().use { out ->
-                            val buf = ByteArray(64 * 1024)
-                            var got = 0L
-                            var shown = -1
-                            while (true) {
-                                val n = inp.read(buf)
-                                if (n < 0) break
-                                out.write(buf, 0, n); got += n
-                                val pct = if (total > 0) (got * 100 / total).toInt() else 0
-                                if (pct != shown) { shown = pct; main.post { progress(pct / 100f) } }
-                            }
-                        }
-                    }
-                }
-                val uri = FileProvider.getUriForFile(app, app.packageName + ".updates", apk)
-                main.post { progress(1f) }
-                app.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.isSuccess
-            main.post { done(ok) }
-        }.start()
-        return true
-    }
+    /** the APK is downloaded by Android's DownloadManager and handed to the system installer (Updater.kt); the same signing key, so it updates in place */
+    override fun installUpdate(url: String, sha256: String, progress: (Float) -> Unit, done: (Boolean) -> Unit): Boolean =
+        Updater.start(app, url, sha256, progress, done)
 
     /** Pretendard, one variable font file for every weight (assets: common/fonts) */
     override val font: androidx.compose.ui.text.font.FontFamily? by lazy {

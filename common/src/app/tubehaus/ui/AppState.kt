@@ -144,13 +144,21 @@ class AppState(val platform: Platform, val store: Store, private val parent: App
         }
     }
 
-    /** a newer version to offer: always null, NuvexTube has no release feed (updates are at codebuds.site) */
+    /** a newer version to offer (the dialog in App.kt shows it); null when there is none, or none to bother about now */
     var update by mutableStateOf<Remote.Release?>(null)
+    /** the version "Later" was pressed on: not offered again until the app is opened anew */
+    private var updateLater = ""
+    /** a notification's "Update" button: the offered version starts downloading as soon as its dialog is up */
+    var updateAutoStart by mutableStateOf(false)
+    /** "Check now" is asking the server */
+    var checkingUpdate by mutableStateOf(false)
+        private set
 
     /**
      * Each time the app opens (at most every 10 minutes) unless [now], when the setting is on: refreshes the
-     * list of YouTube clients the player asks for streams (Remote.refreshClients; the built-in list is the fallback).
-     * It doesn't look for new app versions: those are announced at https://www.codebuds.site.
+     * list of YouTube clients the player asks for streams (Remote.refreshClients; the built-in list is the fallback)
+     * and, on Android, looks for a newer NuvexTube on the CodeBuds server (Remote.UPDATE_URL): it shows up as the
+     * update dialog, unless that version was skipped or put off. Only the app's version goes unsent: nothing about you.
      */
     fun checkForUpdates(now: Boolean = false, quiet: Boolean = true) {
         val set = store.settings.value
@@ -158,8 +166,36 @@ class AppState(val platform: Platform, val store: Store, private val parent: App
         scope.launch {
             store.settings.update { it.copy(checkedAt = Sys.nowMs()) }
             Remote.refreshClients()
+            if (platform.name != "android" || update != null) return@launch
+            val r = Remote.newVersion(VERSION) ?: return@launch
+            if (r.version != store.settings.value.skipVersion && r.version != updateLater) update = r
         }
     }
+
+    /**
+     * Settings → About → Check now: asks the server and says what it found: the dialog with the news and the Update
+     * button when a newer version is out, a note when this is the latest, another when the server can't be reached.
+     * With [install] (a notification's Update button) the download starts at once.
+     */
+    fun checkNow(install: Boolean = false) {
+        if (checkingUpdate) return
+        checkingUpdate = true
+        toast(tr("Looking for a new version..."))
+        scope.launch {
+            try {
+                val info = Remote.latestInfo()
+                val r = info?.let { Remote.release(it, VERSION) }
+                when {
+                    info == null -> toast(tr("Couldn't check for updates. Try again later."))
+                    r == null -> toast(tr("You already have the latest version ({v})").replace("{v}", VERSION))
+                    else -> { snackbar.currentSnackbarData?.dismiss(); updateAutoStart = install; update = r }
+                }
+            } finally { checkingUpdate = false }
+        }
+    }
+
+    /** "Later" on the update dialog */
+    fun putOffUpdate(version: String) { updateLater = version; update = null }
 
     /** a Wellbeing reminder on screen (a break, today's amount) */
     var reminder by mutableStateOf<String?>(null)

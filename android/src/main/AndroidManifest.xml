@@ -17,7 +17,7 @@
     <!-- Google Cast: finding TVs on the Wi-Fi (multicast DNS) and keeping the Wi-Fi awake while one plays from the phone -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <!-- installing an update the app downloaded (Settings → Check for updates) -->
+    <!-- installing an update the app downloaded from codebuds.site (Settings → Check for updates; Updater.kt) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- TVs: no touch screen needed, and the app shows on the Android TV / Google TV home screen -->
@@ -86,6 +86,15 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
         </provider>
+
+        <!-- the update's download ended while the app was out of sight (Updater.kt): the notification says it is ready -->
+        <receiver
+            android:name="app.tubehaus.android.UpdateDownloadReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+            </intent-filter>
+        </receiver>
 
         <!-- Android Auto: thumbnails for the car's lists (see Car.kt) -->
         <provider

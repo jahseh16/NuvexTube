@@ -95,7 +95,7 @@ val UNDER_PARTS = listOf(
     "description" to "Description",
 )
 
-const val VERSION = "2.6.0"
+const val VERSION = "2.7.0"
 
 /** Settings' categories, as cards on its first page: key, icon, title, what is inside */
 private class Cat(val key: String, val icon: Symbol, val title: String, val sub: String)
@@ -776,10 +776,14 @@ private fun SettingsRows(
             }
         }
         r.row("about", tr("Check for updates") + " update") {
-            Toggle(tr("Check for updates"), tr("Each time the app opens: fixes for when YouTube changes something. Nothing about you is sent."), s.checkUpdates) { b -> set { it.copy(checkUpdates = b) } }
+            Toggle(tr("Check for updates"), tr("Each time the app opens: new versions of NuvexTube and fixes for when YouTube changes something. Nothing about you is sent."), s.checkUpdates) { b -> set { it.copy(checkUpdates = b) } }
         }
         r.row("about", tr("Check now") + " update new version website codebuds") {
-            SItem(tr("Check now"), tr("Opens www.codebuds.site, where new versions are announced")) { app.platform.openExternal(CODEBUDS_URL) }
+            // on Android it asks the CodeBuds server itself and can install what it finds; elsewhere the site announces it
+            val inApp = app.platform.name == "android"
+            SItem(tr("Check now"), tr(if (inApp) "Looks for a new version of NuvexTube on codebuds.site" else "Opens www.codebuds.site, where new versions are announced")) {
+                if (inApp) app.checkNow() else app.platform.openExternal(CODEBUDS_URL)
+            }
         }
         r.row("about", "NuvexTube version") {
             SItem("NuvexTube $VERSION", tr("Everything happens on this device: it talks to YouTube directly, with no NuvexTube server, no account and no tracking. Your library and recommendations never leave it.")) {

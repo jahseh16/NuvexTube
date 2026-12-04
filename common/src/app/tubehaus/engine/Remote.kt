@@ -1,5 +1,7 @@
 package app.tubehaus.engine
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.concurrent.Volatile
 
@@ -10,12 +12,15 @@ import kotlin.concurrent.Volatile
  *   by retiring their versions; with the list fetched here a fix reaches installed apps
  *   without a new release. The last good list is kept, and the built-in one is the fallback
  *   (so playback works even if this file is never reachable).
- * - the releases feed is switched off ([RELEASES_URL] is null): NuvexTube updates are announced at codebuds.site.
+ * - the releases feed is switched off ([RELEASES_URL] is null).
+ * - version.json: NuvexTube's own updates, announced by the CodeBuds server ([UPDATE_URL], see [UpdateInfo]).
  */
 object Remote {
     private const val CLIENTS_URL = "https://www.codebuds.site/clients.json"
-    /** no release feed: updates are published at https://www.codebuds.site (Settings → About opens it) */
+    /** no release feed: NuvexTube's updates come from [UPDATE_URL] */
     private val RELEASES_URL: String? = null
+    /** the CodeBuds server's answer about the newest NuvexTube: its version, notes and the APK to download */
+    const val UPDATE_URL = "https://www.codebuds.site/api/apps/nuvextube/version.json"
     /** the daily engine check sends its CI token: without one GitHub allows 60 requests an hour per address,
      *  and WARP's shared addresses run out of them */
     var githubToken: String? = null
@@ -59,8 +64,55 @@ object Remote {
         return list.takeIf { it.isNotEmpty() }
     }
 
-    /** [notes]: its "What's new" lines (see [whatsNew]) */
-    data class Release(val version: String, val page: String, val download: String?, val notes: List<String> = emptyList())
+    /** [notes]: its "What's new" lines (see [whatsNew]); [sha256] and [sizeBytes] describe the file at [download] when known */
+    data class Release(
+        val version: String, val page: String, val download: String?, val notes: List<String> = emptyList(),
+        val sha256: String = "", val sizeBytes: Long = 0,
+    )
+
+    /**
+     * The answer of [UPDATE_URL], with the server's own field names:
+     * {"app_name":"NuvexTube","version":"2.6.0","version_tag":"v2.6.0","version_code":1,"changelog":"• ...\n• ...",
+     *  "download_url":"https://codebuds.site/api/apps/<id>/download","size_bytes":33159913,"sha256":"8b6a...",
+     *  "updated_at":"2026-12-04T17:46:22.824Z","app_id":"...","slug":"nuvextube","icon_url":"https://..."}
+     * [versionCode] is whatever the server was given and doesn't have to match the APK's own, so versions are compared by [version].
+     */
+    @Serializable
+    data class UpdateInfo(
+        @SerialName("app_name") val appName: String = "",
+        val version: String = "",
+        @SerialName("version_tag") val versionTag: String = "",
+        @SerialName("version_code") val versionCode: Long = 0,
+        val changelog: String = "",
+        @SerialName("download_url") val downloadUrl: String = "",
+        @SerialName("size_bytes") val sizeBytes: Long = 0,
+        val sha256: String = "",
+        @SerialName("updated_at") val updatedAt: String = "",
+        @SerialName("app_id") val appId: String = "",
+        val slug: String = "",
+        @SerialName("icon_url") val iconUrl: String = "",
+    )
+
+    /** what the server says is the newest version; null when it can't be reached or its answer makes no sense */
+    suspend fun latestInfo(): UpdateInfo? {
+        val text = runCatching { Net.get(UPDATE_URL) }.getOrNull() ?: return null
+        return runCatching { json.decodeFromString(UpdateInfo.serializer(), text) }.getOrNull()
+            ?.takeIf { it.version.isNotBlank() && it.downloadUrl.startsWith("https://") }
+    }
+
+    /** the changelog as "What's new" lines: one per line of text, with its bullets ("•", "-", "*") turned into "- " */
+    fun changelogLines(changelog: String): List<String> =
+        changelog.replace("\r", "").lines().map { it.trim().trimStart('•', '-', '*', '·').trim() }.filter { it.isNotEmpty() }.map { "- $it" }
+
+    /** [info] as a release newer than [current] ("2.6.0"), or null when it isn't newer ("v2.6.1" counts as 2.6.1) */
+    fun release(info: UpdateInfo, current: String): Release? {
+        val v = info.version.trim().removePrefix("v")
+        if (!newer(v, current)) return null
+        return Release(v, "https://www.codebuds.site", info.downloadUrl, changelogLines(info.changelog), info.sha256.trim().lowercase(), info.sizeBytes)
+    }
+
+    /** the newest version when it is newer than [current]; null when it isn't, or when the server can't be reached */
+    suspend fun newVersion(current: String): Release? = latestInfo()?.let { release(it, current) }
 
     /** one version's "What's new" lines */
     data class Notes(val version: String, val lines: List<String>)

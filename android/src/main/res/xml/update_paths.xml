@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- the downloaded update, shared with the system installer -->
+<!-- the downloaded update, shared with the system installer: the DownloadManager saves it in the app's own
+     downloads folder (Android/data/<app>/files/Download/updates/) -->
 <paths>
+    <external-files-path name="updates_download" path="Download/updates/" />
     <cache-path name="updates" path="updates/" />
 </paths>
